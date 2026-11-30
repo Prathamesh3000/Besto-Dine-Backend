@@ -143,15 +143,20 @@ exports.create = async (req, res) => {
         const supplierDoc = await Supplier.findOne({ _id: supplier, ...tf });
         if (!supplierDoc) return res.status(404).json({ success: false, message: 'Supplier not found' });
 
+        const branchId = pinnedBranchId(req) || supplierDoc.branch || (req.branch ? (req.branch._id || req.branch) : null);
+
         // Validate + snapshot every line against real inventory items.
         const invIds = lines.map(l => l.inventoryItem).filter(mongoose.isValidObjectId);
-        const invItems = await Inventory.find({ _id: { $in: invIds }, ...tf }).select('name unit').lean();
+        const invItems = await Inventory.find({ _id: { $in: invIds }, ...tf }).select('name unit branch').lean();
         const invMap = Object.fromEntries(invItems.map(i => [String(i._id), i]));
 
         const cleanLines = [];
         for (const l of lines) {
             const inv = invMap[String(l.inventoryItem)];
             if (!inv) return res.status(400).json({ success: false, message: 'One or more items are invalid for this tenant' });
+            if (branchId && inv.branch && String(inv.branch) !== String(branchId)) {
+                return res.status(400).json({ success: false, message: `Item "${inv.name}" (${inv._id}) belongs to another branch` });
+            }
             const orderedQty = Number(l.orderedQty);
             const rate = Number(l.rate);
             if (!(orderedQty > 0)) return res.status(400).json({ success: false, message: `Quantity for ${inv.name} must be greater than 0` });
@@ -167,7 +172,6 @@ exports.create = async (req, res) => {
             });
         }
 
-        const branchId = pinnedBranchId(req) || supplierDoc.branch || (req.branch ? (req.branch._id || req.branch) : null);
         const po = new PurchaseOrder({
             restaurant: tenantId(req),
             branch: branchId,
@@ -209,12 +213,15 @@ exports.update = asyncHandler(async (req, res) => {
 
     if (Array.isArray(lines) && lines.length) {
         const invIds = lines.map(l => l.inventoryItem).filter(mongoose.isValidObjectId);
-        const invItems = await Inventory.find({ _id: { $in: invIds }, ...tf }).select('name unit').lean();
+        const invItems = await Inventory.find({ _id: { $in: invIds }, ...tf }).select('name unit branch').lean();
         const invMap = Object.fromEntries(invItems.map(i => [String(i._id), i]));
         const cleanLines = [];
         for (const l of lines) {
             const inv = invMap[String(l.inventoryItem)];
             if (!inv) return res.status(400).json({ success: false, message: 'One or more items are invalid' });
+            if (po.branch && inv.branch && String(inv.branch) !== String(po.branch)) {
+                return res.status(400).json({ success: false, message: `Item "${inv.name}" (${inv._id}) belongs to another branch` });
+            }
             const orderedQty = Number(l.orderedQty);
             if (!(orderedQty > 0)) return res.status(400).json({ success: false, message: `Quantity for ${inv.name} must be > 0` });
             cleanLines.push({
@@ -247,6 +254,23 @@ exports.receive = asyncHandler(async (req, res) => {
     const { lines, note } = req.body;
     if (!Array.isArray(lines) || lines.length === 0) {
         return res.status(400).json({ success: false, message: 'Provide at least one received line' });
+    }
+
+    // Same-tenant cross-branch guard (also covers POs created before the create-time
+    // check existed): a branch PO may never raise another branch's stock.
+    if (po.branch) {
+        const lineIds = po.lines.map(l => l.inventoryItem).filter(Boolean);
+        const lineInv = await Inventory.find({ _id: { $in: lineIds }, ...tf }).select('name branch').lean();
+        const foreign = new Map(lineInv.filter(i => i.branch && String(i.branch) !== String(po.branch)).map(i => [String(i._id), i]));
+        const hit = lines.find(rl => foreign.has(String(rl.inventoryItem)) && Number(rl.qty) > 0);
+        if (hit) {
+            const f = foreign.get(String(hit.inventoryItem));
+            return res.status(400).json({
+                success: false,
+                code: 'WRONG_BRANCH_ITEM',
+                message: `Item "${f.name}" (${f._id}) belongs to another branch and cannot be received on this purchase order`,
+            });
+        }
     }
 
     const grnLines = [];

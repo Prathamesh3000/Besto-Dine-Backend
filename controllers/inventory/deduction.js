@@ -4,6 +4,13 @@ const Recipe = require('../../models/recipe');
 const logger = require('../../utils/logger');
 const { roundQty, convertUnits, computeStatus, notifyAdminInventoryStatus } = require('./_shared');
 
+// An ingredient row owned by branch Y must never be checked / deducted / restored
+// through an order at branch X. Legacy rows (branch null) and branch-less orders
+// are unrestricted.
+const WRONG_BRANCH_REASON = 'ingredient belongs to another branch';
+const isForeignBranch = (invItem, orderBranch) =>
+    !!(orderBranch && invItem && invItem.branch && String(invItem.branch) !== String(orderBranch));
+
 /**
  * Pre-flight stock check for an incoming / appended order. Called from
  * orderController.createOrder + appendOrderItems BEFORE the order is
@@ -102,6 +109,20 @@ exports.checkInventoryForOrder = async (items, restaurantId, branch = null) => {
                 name: '(deleted ingredient)',
                 needed: 0, available: 0, unit: '',
                 reason: 'INVENTORY_MISSING',
+            });
+            continue;
+        }
+
+        // Same-tenant cross-branch guard: an ingredient owned by ANOTHER branch
+        // is never counted as available stock for this order's branch.
+        if (isForeignBranch(inv, branch)) {
+            result.ok = false;
+            result.shortages.push({
+                ingredient: invId,
+                name: inv.name,
+                needed: 0, available: 0, unit: inv.unit,
+                reason: 'wrong-branch',
+                message: WRONG_BRANCH_REASON,
             });
             continue;
         }
@@ -234,6 +255,10 @@ exports.deductInventoryForOrder = async (order, restaurantId, userId = null) => 
                     const invItem = await Inventory.findOne({ _id: invId, restaurant: restaurantId });
                     if (!invItem) {
                         results.errors.push({ inventoryItem: invId, reason: 'Inventory item not found' });
+                        continue;
+                    }
+                    if (isForeignBranch(invItem, orderBranch)) {
+                        results.errors.push({ inventoryItem: invId, name: invItem.name, reason: WRONG_BRANCH_REASON });
                         continue;
                     }
 
@@ -550,6 +575,12 @@ exports.restoreInventoryForOrder = async (order, restaurantId, userId = null) =>
                     const invItem = await Inventory.findOne({ _id: invId, restaurant: restaurantId });
                     if (!invItem) {
                         results.errors.push({ inventoryItem: invId, reason: 'Inventory item not found' });
+                        continue;
+                    }
+                    // A foreign-branch row is only touched if THIS order's deduction
+                    // recorded taking from it (tagged rows are always given back).
+                    if (isForeignBranch(invItem, orderBranch) && !(recorded && (recorded[String(invItem._id)] || 0) > 0)) {
+                        results.errors.push({ inventoryItem: invId, name: invItem.name, reason: WRONG_BRANCH_REASON });
                         continue;
                     }
 

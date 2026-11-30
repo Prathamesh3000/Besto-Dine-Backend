@@ -113,10 +113,31 @@ exports.saveRecipe = async (req, res) => {
         const menuItem = await MenuItem.findOne({ _id: menuItemId, ...tf });
         if (!menuItem) return res.status(404).json({ success: false, message: 'Menu item not found' });
 
+        // Sub Admin owns the recipe at their branch; tenant owner creates
+        // branch-less (null) recipes unless body.branch is explicitly set.
+        const pinned = pinnedBranchId(req);
+        if (!pinned && req.body.branch && !(await refOwned(Branch, req.body.branch, tenantId(req)))) {
+            return res.status(400).json({ success: false, message: 'Invalid branch' });
+        }
+        const ownerBranch = pinned || req.body.branch || null;
+
         // Verify all inventory items belong to this tenant
         const invIds = ingredients.map(i => i.inventoryItem).filter(Boolean);
-        const invItems = await Inventory.find({ _id: { $in: invIds }, ...tf }).select('_id');
+        const invItems = await Inventory.find({ _id: { $in: invIds }, ...tf }).select('_id branch');
         const validIds = new Set(invItems.map(i => i._id.toString()));
+
+        // A branch-owned recipe may only use that branch's items or legacy
+        // (branch null) items. A tenant-level recipe (no branch) keeps the
+        // tenant-only check.
+        if (ownerBranch) {
+            const foreign = invItems.filter(i => i.branch && String(i.branch) !== String(ownerBranch));
+            if (foreign.length) {
+                return res.status(400).json({
+                    success: false,
+                    message: `Ingredient item(s) belong to another branch: ${foreign.map(i => i._id).join(', ')}`,
+                });
+            }
+        }
 
         const cleanIngredients = ingredients
             .filter(i => i.inventoryItem && validIds.has(i.inventoryItem.toString()) && i.quantity > 0)
@@ -129,14 +150,6 @@ exports.saveRecipe = async (req, res) => {
         if (cleanIngredients.length === 0) {
             return res.status(400).json({ success: false, message: 'No valid ingredients provided' });
         }
-
-        // Sub Admin owns the recipe at their branch; tenant owner creates
-        // branch-less (null) recipes unless body.branch is explicitly set.
-        const pinned = pinnedBranchId(req);
-        if (!pinned && req.body.branch && !(await refOwned(Branch, req.body.branch, tenantId(req)))) {
-            return res.status(400).json({ success: false, message: 'Invalid branch' });
-        }
-        const ownerBranch = pinned || req.body.branch || null;
 
         const recipe = await Recipe.findOneAndUpdate(
             { menuItem: menuItemId, restaurant: tenantId(req), branch: ownerBranch },
