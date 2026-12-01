@@ -73,6 +73,7 @@ const FEATURE_LABELS = {
     kiosk:               'self-order kiosk',
     incentives:          'staff incentives',
     publicApi:           'API keys and webhooks',
+    customerFollowup:    'Customer Follow-up',
 };
 
 const TIER_LABELS = { basic: 'Basic', standard: 'Standard', advanced: 'Advanced' };

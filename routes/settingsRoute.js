@@ -139,6 +139,12 @@ const SECTION_FIELD_RULES = {
         field(`${p}accentColor`, c).optional({ values: 'falsy' })
             .custom((v) => typeof v === 'string' && HEX_COLOR_RE.test(v.trim()))
             .withMessage('Accent colour must be a hex code like #FE8301'),
+        field(`${p}loginBanner`, c).optional({ values: 'null' })
+            .custom(isPlainObject).withMessage('loginBanner must be an object'),
+        field(`${p}loginBanner.image`, c).optional({ values: 'falsy' })
+            .custom((v) => isHttpUrl(v, 2000)).withMessage('Banner image must be an http(s) URL'),
+        optString(field(`${p}loginBanner.title`, c), 80, 'Banner title'),
+        optString(field(`${p}loginBanner.subtitle`, c), 200, 'Banner text'),
     ],
     // UPI payee for "scan to pay" on the bill (models/settings.js `payments`).
     // '' / null clears a field. Normalisation lives in the controller.

@@ -221,6 +221,12 @@ const settingsSchema = new mongoose.Schema({
         message: 'Accent colour must be a hex code like #FE8301',
       },
     },
+    // Customer sign-in page banner (right-hand panel). Empty = platform default.
+    loginBanner: {
+      image:    { type: String, default: '', trim: true, maxlength: [2000, 'Image URL is too long'] },
+      title:    { type: String, default: '', trim: true, maxlength: [80, 'Banner title cannot exceed 80 characters'] },
+      subtitle: { type: String, default: '', trim: true, maxlength: [200, 'Banner text cannot exceed 200 characters'] },
+    },
   },
 
   // Where the restaurant receives UPI "pay at the table" money. The bill

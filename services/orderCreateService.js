@@ -39,6 +39,7 @@ const { nextTokenNumber, isTokenMode, resolveRequestOps } = require('../utils/or
 const { nextTicketNo, stampFirstRound } = require('../utils/kotRounds');
 const { issueGuestAccess } = require('../utils/guestAccess');
 const { findMovedDestination } = require('../utils/tableMove');
+const { scanOrderWindowMinutes } = require('../utils/scanOrderWindow');
 
 // Channels we accept on createOrder. Kept narrow so a tampered client
 // can't claim arbitrary strings; anything outside this set is rejected
@@ -428,6 +429,34 @@ function verifyDineInScan(req, { type, isKioskOrder, validTableId, tokenMode = f
     scanSessionId = decoded.sessionId || null;
   }
   return scanSessionId;
+}
+
+// ── Phase: first order must come within the scan window ─────────────
+// A diner who scanned a table QR has scanOrderWindowMinutes (default 5) to
+// place a FIRST order. Once that has passed with no order on the scan
+// session, the session is over and they must scan again (a re-scan issues a
+// fresh token and restarts the window). Later rounds are never blocked: the
+// check only applies while the session has no order at all. Staff and kiosk
+// orders carry no scan session and are untouched; token-number mode has no
+// table to scan.
+async function assertFirstOrderWithinScanWindow(req, { type, isKioskOrder, tokenMode, scanSessionId }) {
+  if (!scanSessionId || tokenMode || isKioskOrder || type !== 'dine-in') return;
+  if (req.user && req.user.role !== 'customer') return;
+  let iat;
+  try {
+    iat = Number(verifyTypedToken(req.headers['x-scan-token'], TOKEN_TYPES.SCAN).iat);
+  } catch { return; } // verifyDineInScan already vetted the token
+  if (!Number.isFinite(iat)) return;
+  const windowMs = scanOrderWindowMinutes() * 60 * 1000;
+  if (Date.now() - iat * 1000 <= windowMs) return;
+  // Any order on this session (even a cancelled one) means they did order.
+  const already = await Order.exists({ ...tenantFilter(req), scanSessionId });
+  if (already) return;
+  throw httpError(403, {
+    success: false,
+    code: 'SCAN_SESSION_EXPIRED',
+    message: `No order was placed within ${scanOrderWindowMinutes()} minutes of scanning, so this table session has ended. Please scan the QR code again to order.`,
+  });
 }
 
 // ── Phase: moved-party redirect (POST /tables/move) ─────────────────
@@ -1364,6 +1393,7 @@ async function createOrder(req) {
   const scanSessionId = verifyDineInScan(req, {
     type, isKioskOrder, validTableId, tokenMode, scanTableAlias: movedScan ? movedScan.fromTableId : null,
   });
+  await assertFirstOrderWithinScanWindow(req, { type, isKioskOrder, tokenMode, scanSessionId });
   const resolvedTableId = await resolveLeaderTable(req, type, validTableId);
   // A table-less dine-in order in token mode: collected by token number.
   const wantsToken = tokenMode && type === 'dine-in' && !isKioskOrder && !resolvedTableId;
@@ -1573,6 +1603,13 @@ async function createOrder(req) {
         responsibleWaiterId: null,
       });
     }]);
+  }
+
+  // Customer Follow-up: optional marketing consent ticked at takeaway checkout (or entered by staff).
+  // Post-response and best-effort; nothing about it is written to the order.
+  if (type === 'takeaway' && req.body.followupConsent === true) {
+    postResponseTasks.push(['followup consent', () => require('../controllers/followupConsentController')
+      .recordCheckoutConsent(req, { order: savedOrder, phone: cleanPhone, name: cleanCustomerName })]);
   }
 
   // Thermal KOT(s) to the branch's print agent (services/printService.js),

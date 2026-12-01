@@ -274,7 +274,7 @@ exports.getAvailablePlans = async (req, res) => {
         const currentSlug = req.restaurant.subscription?.planSlug || '';
         // Private (bespoke) plans never appear in the tenant upgrade catalog.
         // `$ne: false` keeps legacy plans (no isPublic field) visible.
-        const plans = await SubscriptionPlan.find({ isActive: true, isPublic: { $ne: false } })
+        const plans = await SubscriptionPlan.find({ isActive: { $ne: false }, isPublic: { $ne: false } })
             .sort({ sortOrder: 1, price: 1 })
             .lean();
 

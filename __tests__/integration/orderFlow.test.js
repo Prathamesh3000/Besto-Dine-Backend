@@ -50,14 +50,14 @@ describe('dine-in happy path', () => {
         table = await createTable(A, { name: 'Flow-1', capacity: 4 });
     });
 
-    test('guest scan issues a scan token, occupies the table and names the tenant', async () => {
+    test('guest scan issues a scan token and names the tenant; the table stays free until the guest commits', async () => {
         const scan = await scanTable(ctx.api, table);
         expect(scan.res.status).toBe(200);
         expect(scan.scanToken).toEqual(expect.any(String));
         expect(scan.res.body.restaurant.slug).toBe(A.slug);
         scanToken = scan.scanToken;
         const t = await Table.findById(table._id).lean();
-        expect(t.status).toBe('occupied');
+        expect(t.status).toBe('free');
     });
 
     test('guest places a dine-in order; server bill = utils/billing computeBill', async () => {
@@ -438,7 +438,10 @@ describe('deleted tables', () => {
 
     test('an occupied table (guest seated, no order yet) cannot be deleted', async () => {
         const table = await createTable(A, { name: 'Del-4' });
-        expect((await scanTable(ctx.api, table)).res.status).toBe(200);
+        const scan = await scanTable(ctx.api, table);
+        expect(scan.res.status).toBe(200);
+        // continue as guest: the commitment that occupies the table
+        expect((await ctx.api.guest(A, scan.scanToken).post(`/tables/${table._id}/occupy`).send({})).status).toBe(200);
         expect((await Table.findById(table._id).lean()).status).toBe('occupied');
 
         const del = await ctx.api.as(A.users.admin).delete(`/tables/${table._id}`);

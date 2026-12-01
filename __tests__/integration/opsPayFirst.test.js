@@ -586,8 +586,18 @@ describe('"either" + kitchen screen: a round paid up-front keeps pay-first seman
         const r2 = await payLater(guest, table);
         const r3 = await payLater(guest, table);
 
-        // the pay-after round is captured online -> pay-after sibling settled, pay-first round untouched
-        await Order.updateOne({ _id: r2.body.order._id }, { $set: { paymentStatus: 'Paid', paymentMethod: 'online', paidAt: new Date() } });
+        // a capture that covers only this round settles nobody else: the sibling
+        // is only given away when the money collected covers it too
+        // (controllers/razorpay/_shared.js settleSiblingDineInRounds)
+        const r2Doc = await reload(r2.body.order._id);
+        const r3Doc = await reload(r3.body.order._id);
+        await Order.updateOne({ _id: r2.body.order._id }, { $set: { paymentStatus: 'Paid', paymentMethod: 'online', paidAt: new Date(), amountPaid: r2Doc.total } });
+        await _settleSiblingDineInRounds(await Order.findById(r2.body.order._id), 'online');
+        expect((await reload(r3.body.order._id)).paymentStatus).toBe('Pending');
+
+        // the pay-after round is captured online for the whole pay-after bill
+        // (this round + its pay-after sibling) -> sibling settled, pay-first round untouched
+        await Order.updateOne({ _id: r2.body.order._id }, { $set: { amountPaid: r2Doc.total + r3Doc.total } });
         await _settleSiblingDineInRounds(await Order.findById(r2.body.order._id), 'online');
         expect((await reload(r3.body.order._id)).paymentStatus).toBe('Paid');
         expect((await reload(r1.body.order._id)).paymentStatus).toBe('Pending');

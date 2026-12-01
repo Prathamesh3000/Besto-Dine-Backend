@@ -99,12 +99,12 @@ describe('starting', () => {
         expect(rows[0].startedAt.getTime()).toBe(t1.sessionStartedAt.getTime());
     });
 
-    test('a bare QR scan (occupied, no order) does not start it', async () => {
+    test('a bare QR scan (no order) does not start it', async () => {
         const table = await freshTable();
         const { res } = await scanTable(ctx.api, table, { 'X-Restaurant-Slug': A.slug });
         expect(res.status).toBe(200);
         const t = await tableOf(table._id);
-        expect(t.status).toBe('occupied');
+        expect(t.status).toBe('free');
         expect(t.sessionStartedAt || null).toBeNull();
         expect(await sessionsOf(table)).toHaveLength(0);
     });

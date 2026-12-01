@@ -338,6 +338,15 @@ function createApp({ isShuttingDown = () => false } = {}) {
     v1.use('/requests', require('./routes/requestRoute'));
     v1.use('/promotions', require('./routes/promotionRoute'));
     v1.use('/crm', require('./routes/crmRoute'));
+    // Customer Follow-up (docs/customer-followup.md): two routers share the /followup prefix; each sets its own auth chain.
+    v1.use('/followup', require('./routes/followupConsentRoute'));
+    v1.use('/followup', require('./routes/followupDueRoute'));      // due list + CSV export (slice 3; before /customers/:key)
+    v1.use('/followup', require('./routes/followupCustomersRoute'));
+    v1.use('/followup', require('./routes/followupErasureRoute'));  // owner-only contact erasure (slice 3)
+    v1.use('/followup', require('./routes/followupMyOffersRoute')); // customer 'my offers' (slice 3)
+    v1.use('/followup', require('./routes/followupOffersRoute'));   // offers, templates, config (slice 1b)
+    v1.use('/followup', require('./routes/followupSendRoute'));     // send, remind, outbox, usage (slice 1b)
+    v1.use('/followup', require('./routes/followupRedeemRoute'));   // voucher lookup, redeem, redemption list (slice 1c)
     v1.use('/invoices', require('./routes/invoiceRoute'));
     v1.use('/analytics', require('./routes/analyticsRoute'));
     v1.use('/reports', require('./routes/reportsRoute'));      // GST summary, Tally export, emailed report schedules (export aids)

@@ -286,6 +286,7 @@ function scanFile(absPath, relName) {
                 'Lead',                 // superadmin sales pipeline
                 'MarketingSetting',     // platform marketing config
                 'RefreshSession',       // auth session, keyed by user
+                'PlatformSuppression',  // platform-wide STOP list (hashed phone only), reviewed: owner decision D4
             ]);
             if (TENANT_FREE_MODELS.has(model)) {
                 stats.queriesPassed += 1;

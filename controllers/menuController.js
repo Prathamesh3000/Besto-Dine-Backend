@@ -429,6 +429,11 @@ exports.downloadMenuItemTemplate = (req, res) => {
 //   cookingTime (string),
 //   isFeatured (true|false, default false)
 //
+// Preview (POST /menu/import?preview=1): the SAME parsing and validation, but
+//   nothing is written - no items AND no categories. Returns
+//   { success, preview:true, willCreate, items:[parsed dishes], skipped, errors }
+//   so the admin can review the sheet before confirming the real import.
+//
 // Behaviour:
 //   - Unknown category names are auto-created (status=active, tenant-scoped).
 //   - Each row is processed independently — a bad row is skipped with an
@@ -436,6 +441,7 @@ exports.downloadMenuItemTemplate = (req, res) => {
 //   - Returns { success, created, errors: [{ row, message }] }.
 exports.importMenuItemsCsv = async (req, res) => {
     try {
+        const previewOnly = ['1', 'true'].includes(String(req.query?.preview || '').toLowerCase());
         if (!req.file || !req.file.buffer) {
             return res.status(400).json({ success: false, message: 'CSV file is required (form field: file)' });
         }
@@ -511,6 +517,11 @@ exports.importMenuItemsCsv = async (req, res) => {
                 name: new RegExp(`^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i'),
                 restaurant: restaurantId,
             });
+            if (!cat && previewOnly) {
+                // Preview must not create the category: remember it as "new".
+                categoryCache.set(key, null);
+                return null;
+            }
             if (!cat) {
                 cat = await Category.create({
                     name,
@@ -525,6 +536,7 @@ exports.importMenuItemsCsv = async (req, res) => {
 
         const errors = [];
         const skipped = [];
+        const previewItems = [];
         let created = 0;
 
         // Re-uploading a sheet (or the master template twice) must not
@@ -649,7 +661,8 @@ exports.importMenuItemsCsv = async (req, res) => {
 
                 const categoryId = await resolveCategory(categoryName);
 
-                const dupKey = `${String(categoryId)}::${name.toLowerCase()}`;
+                // In preview an unknown category has no id yet: key on its name.
+                const dupKey = `${categoryId ? String(categoryId) : `new:${categoryName.toLowerCase()}`}::${name.toLowerCase()}`;
                 if (existingKeys.has(dupKey)) {
                     skipped.push({ row: rowNum, name, reason: `"${name}" already exists in ${categoryName}` });
                     continue;
@@ -666,7 +679,7 @@ exports.importMenuItemsCsv = async (req, res) => {
                 const rawImages = splitList(get('images'));
                 const resolvedImages = rawImages.filter(u => u && !isDeadImage(u));
 
-                await MenuItem.create({
+                const doc = {
                     name,
                     description,
                     category: categoryId,
@@ -694,14 +707,56 @@ exports.importMenuItemsCsv = async (req, res) => {
                     nutritionalInfo,
                     restaurant: restaurantId,
                     branch: branchId,
-                });
-                created += 1;
+                };
+                if (previewOnly) {
+                    previewItems.push({
+                        row: rowNum,
+                        name: doc.name,
+                        description: doc.description,
+                        categoryName,
+                        categoryIsNew: !categoryId,
+                        basePrice: doc.basePrice,
+                        offerPercentage: doc.offerPercentage,
+                        finalPrice: doc.finalPrice,
+                        vegType: doc.vegType,
+                        prepStation: doc.prepStation,
+                        unit: doc.unit,
+                        cookingTime: doc.cookingTime || '',
+                        serveUpto: doc.serveUpto || '',
+                        isFeatured: doc.isFeatured,
+                        availableDays: doc.availableDays,
+                        startTime: doc.startTime || '',
+                        endTime: doc.endTime || '',
+                        ingredients: doc.ingredients,
+                        sizes: doc.sizes,
+                        toppings: doc.toppings,
+                        images: doc.images,
+                        isHealthy: doc.isHealthy,
+                        healthLevel: doc.healthLevel || '',
+                        healthTags: doc.healthTags,
+                    });
+                } else {
+                    await MenuItem.create(doc);
+                    created += 1;
+                }
                 itemCount += 1;
             } catch (rowErr) {
                 errors.push({ row: rowNum, message: rowErr.message });
             }
         }
 
+        if (previewOnly) {
+            return res.status(200).json({
+                success: true,
+                preview: true,
+                willCreate: previewItems.length,
+                items: previewItems,
+                skippedCount: skipped.length,
+                skipped,
+                errorCount: errors.length,
+                errors,
+            });
+        }
         return res.status(200).json({
             success: true,
             created,

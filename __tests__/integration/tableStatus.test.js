@@ -115,13 +115,18 @@ async function walletCustomer(label, table) {
 // ── tests ────────────────────────────────────────────────────────────
 
 describe('scan → Occupied instantly', () => {
-    test('a QR scan flips a free table to occupied and tells only this tenant\'s staff screens', async () => {
+    test('a QR scan leaves the table free; continuing as guest flips it to occupied and tells only this tenant\'s staff screens', async () => {
         const screens = await staffScreens();
         const table = await createTable(A, { capacity: 4 });
-        const { res } = await scanTable(ctx.api, table);
+        const { res, scanToken } = await scanTable(ctx.api, table);
         expect(res.status).toBe(200);
-        expect((await tableOf(table._id)).status).toBe('occupied');
+        expect((await tableOf(table._id)).status).toBe('free');
+        await settle(100);
         const occupied = (p) => String(p.tableId) === String(table._id) && p.status === 'occupied';
+        expect(screens.adminA.some(occupied)).toBe(false);
+        const occ = await ctx.api.guest(A, scanToken).post(`/tables/${table._id}/occupy`).send({});
+        expect(occ.status).toBe(200);
+        expect((await tableOf(table._id)).status).toBe('occupied');
         await waitForEvent(screens.adminA, occupied);
         await waitForEvent(screens.captainA, occupied);
         await waitForEvent(screens.waiterA, occupied);
@@ -326,6 +331,9 @@ describe('a newly seated party is never freed out from under', () => {
 
         const b = await scanTable(ctx.api, table);
         expect(b.res.status).toBe(200);
+        expect((await tableOf(table._id)).status).toBe('free');
+        // B continues as guest — the commitment that occupies the table
+        expect((await ctx.api.guest(A, b.scanToken).post(`/tables/${table._id}/occupy`).send({})).status).toBe(200);
         expect((await tableOf(table._id)).status).toBe('occupied');
         expect((await seatsOf(table._id)).some((st) => st.keys.includes(`s:${b.sessionId}`))).toBe(true);
 

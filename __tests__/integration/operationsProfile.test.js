@@ -10,7 +10,7 @@
  */
 const path = require('path');
 const { useIntegrationApp } = require('./helpers/harness');
-const { seedTenant, createUser } = require('./helpers/seed');
+const { seedTenant, createUser, refreshTokens } = require('./helpers/seed');
 const { scanTable } = require('./helpers/http');
 
 const BACKEND = path.join(__dirname, '..', '..');
@@ -33,6 +33,10 @@ beforeAll(async () => {
 const setOps = (ops) => Restaurant.updateOne({ _id: T.restaurant._id }, ops
     ? { $set: { operations: ops } }
     : { $unset: { operations: 1 } });
+
+// Saving a profile that switches a role off signs that role's staff out on the
+// server, so give every staff user a fresh token before each test.
+beforeEach(async () => { await refreshTokens(Object.values(T.users)); });
 
 afterEach(async () => {
     await setOps(null);

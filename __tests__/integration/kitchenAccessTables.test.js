@@ -335,14 +335,20 @@ describe('QR scan (GET /tables/scan/:qrToken)', () => {
         expect(res.body.qrToken).toBeDefined();
     });
 
-    test('free → occupied on scan; a reserved table keeps its status', async () => {
+    test('a scan leaves a free table free (guest occupy commits it); a reserved table keeps its status', async () => {
         const free = await createTable(A);
-        expect((await scanTable(ctx.api, free)).res.status).toBe(200);
+        const scan = await scanTable(ctx.api, free);
+        expect(scan.res.status).toBe(200);
+        expect((await reloadTable(free._id)).status).toBe('free');
+        expect((await ctx.api.guest(A, scan.scanToken).post(`/tables/${free._id}/occupy`).send({})).status).toBe(200);
         expect((await reloadTable(free._id)).status).toBe('occupied');
 
         const reserved = await createTable(A);
         await Table.updateOne({ _id: reserved._id }, { $set: { status: 'reserved' } });
-        expect((await scanTable(ctx.api, reserved)).res.status).toBe(200);
+        const rs = await scanTable(ctx.api, reserved);
+        expect(rs.res.status).toBe(200);
+        expect((await reloadTable(reserved._id)).status).toBe('reserved');
+        expect((await ctx.api.guest(A, rs.scanToken).post(`/tables/${reserved._id}/occupy`).send({})).status).toBe(200);
         expect((await reloadTable(reserved._id)).status).toBe('reserved');
     });
 

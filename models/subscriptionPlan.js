@@ -46,6 +46,8 @@ const FEATURE_KEYS = [
     'incentives',
     // Tenant API keys, read-only public API and signed webhooks (Gold+ or add-on).
     'publicApi',
+    // Customer Follow-up (docs/customer-followup.md): Gold and Premium.
+    'customerFollowup',
 ];
 
 // Build the features sub-schema dynamically so adding a new feature key
@@ -151,6 +153,9 @@ const subscriptionPlanSchema = new mongoose.Schema({
         // 0 = unlimited (never purge). Defaults to 365 for paid
         // plans; Super Admin can set shorter/longer per tier.
         auditRetentionDays: { type: Number, default: 365, min: 0 },
+        // Customer Follow-up provider messages per month (internal, never on the public card).
+        // 0 = no provider channel (only wa.me / mock modes).
+        messagesPerMonth: { type: Number, default: 0, min: 0, validate: { validator: Number.isInteger, message: 'messagesPerMonth must be a whole number' } },
     },
     features: featuresSchemaDefinition,
     isActive: {

@@ -15,6 +15,10 @@ const ACTIONS = [
     'staff.create', 'staff.deactivate', 'staff.role_change', 'staff.permission_change',
     'settings.change', 'menu.price_change',
     'table.move',
+    'followup.phone_unmasked', 'followup.export', 'followup.consent_staff_entry', 'followup.consent_removed',
+    'followup.offer_created', 'followup.offer_updated', 'followup.template_changed', 'followup.config_changed',
+    'followup.send_batch', 'followup.link_opened',
+    'followup.requeue', 'followup.voucher_redeemed', 'followup.redemption_voided', 'followup.inbound_simulated', 'followup.contact_erased',
     'other',
 ];
 

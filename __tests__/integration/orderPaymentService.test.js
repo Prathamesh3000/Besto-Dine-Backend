@@ -558,7 +558,8 @@ describe('PATCH /orders/:id/payment', () => {
         test.each([
             ['an unknown status', { paymentStatus: 'Refunded' }, /Invalid payment status/],
             ['an unknown method', { paymentMethod: 'free' }, /Invalid payment method/],
-            ['a non-string method', { paymentMethod: { $ne: null } }, /Invalid payment method/],
+            // Rejected earlier by the route validator (validators/ops.js orderPayment).
+            ['a non-string method', { paymentMethod: { $ne: null } }, /Payment method must be text/],
         ])('rejects %s', async (_label, body, message) => {
             const cust = await createCustomer('pi-bad');
             const order = await makeOrder(A, { user: cust._id });

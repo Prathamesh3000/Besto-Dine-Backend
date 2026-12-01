@@ -148,19 +148,30 @@ describe('append: order state', () => {
         expect(t.alerts).toHaveLength(0);
     });
 
-    test('appending to a READY order moves it back to preparing; the new line is stamped later than the original', async () => {
+    // Behaviour (services/orderItemsService.appendAsNewOrder): a READY order is
+    // finished, so appending to it must NOT reopen it (the chef would re-cook the
+    // already-cooked items). The READY order stays exactly as it is and the added
+    // items go on their OWN new order for the same table.
+    test('appending to a READY order leaves it READY and puts the new items on their own new order', async () => {
         const table = await createTable(A, { name: 'ApReady' });
         const { order } = await guestOrder(table);
         await Order.updateOne({ _id: order._id }, { $set: { status: 'ready', preparationCompletedAt: new Date() } });
-        const original = (await reload(order._id)).items[0].addedAt;
+        const before = await reload(order._id);
 
         const res = await append(A.users.captain, order._id, [naan(1)]);
         expect(res.status).toBe(200);
+        expect(res.body.appendedAsNewOrder).toBe(true);
+
         const saved = await reload(order._id);
-        expect(saved.status).toBe('preparing');
-        expect(saved.preparationCompletedAt).toBeFalsy();
-        expect(new Date(saved.items[0].addedAt).getTime()).toBe(new Date(original).getTime());
-        expect(new Date(saved.items[1].addedAt).getTime()).toBeGreaterThan(new Date(original).getTime());
+        expect(saved.status).toBe('ready');
+        expect(saved.preparationCompletedAt).toBeTruthy();
+        expect(saved.items).toHaveLength(before.items.length);
+        expect(saved.total).toBe(before.total);
+
+        const added = await reload(res.body.order._id);
+        expect(String(added._id)).not.toBe(String(order._id));
+        expect(String(added.table)).toBe(String(table._id));
+        expect(added.items.map((i) => i.name)).toEqual(['Garlic Naan']);
     });
 
     test('appending to a CANCELLED order → 400 ORDER_NOT_APPENDABLE', async () => {
@@ -324,21 +335,32 @@ describe('repeat one item', () => {
         expect(saved.additionalChargesTotal).toBe(20);
     });
 
-    // Updated 2026-10: the per-request repeat quantity is still clamped to
-    // 99, but the merged line is no longer silently capped at 99 (it may
-    // hold up to the 999 per-item limit), so 1 + 99 = 100.
-    test.each([
-        [0, 1], [-5, 1], [500, 99], ['abc', 1],
-    ])('quantity %p is clamped to %p (merged line not capped at 99)', async (sent, expected) => {
-        const cust = await createCustomer('rp-qty');
-        const table = await createTable(A, { name: `RpQty-${String(sent)}` });
+    // The route validator (validators/ops.js orderRepeatItem: quantity > 0 and
+    // <= 1000) refuses a zero, negative or non-numeric quantity with a 400 and
+    // changes nothing. A valid quantity above 99 is still clamped to 99 per
+    // request, and the merged line is not capped at 99 (it may hold up to the
+    // 999 per-item limit), so 1 + 99 = 100.
+    test.each([[0], [-5], ['abc']])('quantity %p is rejected with 400 and the order is untouched', async (sent) => {
+        const cust = await createCustomer('rp-qty-bad');
+        const table = await createTable(A, { name: `RpQtyBad-${String(sent)}` });
         const { order } = await customerOrder(cust, table, [naan(1)]);
+        const before = await reload(order._id);
         const res = await ctx.api.as(cust, A).post(`/orders/${order._id}/repeat/${order.items[0]._id}`).send({ quantity: sent });
+        expect(res.status).toBe(400);
+        const saved = await reload(order._id);
+        expect(saved.items[0].quantity).toBe(before.items[0].quantity);
+        expect(saved.total).toBe(before.total);
+    });
+
+    test('quantity 500 is clamped to 99 (merged line not capped at 99)', async () => {
+        const cust = await createCustomer('rp-qty');
+        const table = await createTable(A, { name: 'RpQty-500' });
+        const { order } = await customerOrder(cust, table, [naan(1)]);
+        const res = await ctx.api.as(cust, A).post(`/orders/${order._id}/repeat/${order.items[0]._id}`).send({ quantity: 500 });
         expect(res.status).toBe(200);
         const saved = await reload(order._id);
-        const qty = 1 + expected;
-        expect(saved.items[0].quantity).toBe(qty);
-        expect(saved.total).toBe(bill(40 * qty).total);
+        expect(saved.items[0].quantity).toBe(100);
+        expect(saved.total).toBe(bill(40 * 100).total);
     });
 
     test('repeating from a CLOSED order creates a new fully-billed order on the table', async () => {
@@ -555,17 +577,26 @@ describe('repeat: counter (no-prep) items and edge cases', () => {
         expect(r2(kitchen.total + counter.total)).toBe(bill(260).total);
     });
 
-    test('repeating an item of a READY order moves it back to preparing', async () => {
+    // Same rule as append: only a round still being cooked (new / preparing)
+    // takes the repeat; a READY order stays READY and the repeated item goes on
+    // a separate new order (services/orderItemsService.repeatOrderItem).
+    test('repeating an item of a READY order leaves it READY and creates a new order for the repeat', async () => {
         const cust = await createCustomer('rp-ready');
         const table = await createTable(A, { name: 'RpReady' });
         const { order } = await customerOrder(cust, table, [paneer(1)]);
         await Order.updateOne({ _id: order._id }, { $set: { status: 'ready', preparationCompletedAt: new Date() } });
+        const before = await reload(order._id);
         const res = await ctx.api.as(cust, A).post(`/orders/${order._id}/repeat/${order.items[0]._id}`).send({ quantity: 1 });
         expect(res.status).toBe(200);
         const saved = await reload(order._id);
-        expect(saved.status).toBe('preparing');
-        expect(saved.preparationCompletedAt).toBeFalsy();
-        expect(saved.total).toBe(bill(400).total);
+        expect(saved.status).toBe('ready');
+        expect(saved.preparationCompletedAt).toBeTruthy();
+        expect(saved.items).toHaveLength(before.items.length);
+        expect(saved.total).toBe(before.total);
+        const added = await reload(res.body.order._id);
+        expect(String(added._id)).not.toBe(String(order._id));
+        expect(String(added.table)).toBe(String(table._id));
+        expect(added.items.map((i) => i.name)).toEqual(['Paneer Tikka']);
     });
 
     test.each([

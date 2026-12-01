@@ -41,6 +41,7 @@ const ALL_OFF = {
     eInvoice: false, webhooks: false, whiteLabelBranding: false, kiosk: false,
     incentives: false,   // add-on only (utils/featureAccess ADDON_CATALOG)
     publicApi: false,    // API keys + public API + webhooks: Gold and above, or add-on
+    customerFollowup: false,  // Customer Follow-up: Gold and above
 };
 
 const SILVER_FEATURES = {
@@ -57,7 +58,7 @@ const GOLD_FEATURES = {
     ...SILVER_FEATURES,
     walletLoyalty: true, couponPromotions: true, crm: true, campaigns: true,
     advanceBookingTable: true, staffPerformance: true,
-    publicApi: true,
+    publicApi: true, customerFollowup: true,
     revenueAnalytics: 'standard',
 };
 
@@ -85,7 +86,7 @@ const LINEUP = [
         sortOrder: 1,
         isPublic: true,
         highlight: false,
-        limits: { maxBranches: 1, ...FAIR_USE, apiRateLimit: 100, auditRetentionDays: 180 },
+        limits: { maxBranches: 1, ...FAIR_USE, apiRateLimit: 100, auditRetentionDays: 180, messagesPerMonth: 0 },
         features: SILVER_FEATURES,
     },
     {
@@ -101,7 +102,7 @@ const LINEUP = [
         sortOrder: 2,
         isPublic: true,
         highlight: true,
-        limits: { maxBranches: 3, ...FAIR_USE, apiRateLimit: 300, auditRetentionDays: 365 },
+        limits: { maxBranches: 3, ...FAIR_USE, apiRateLimit: 300, auditRetentionDays: 365, messagesPerMonth: 0 },
         features: GOLD_FEATURES,
     },
     {
@@ -117,7 +118,7 @@ const LINEUP = [
         sortOrder: 3,
         isPublic: true,
         highlight: false,
-        limits: { maxBranches: 10, ...FAIR_USE, apiRateLimit: 1000, auditRetentionDays: 0 },
+        limits: { maxBranches: 10, ...FAIR_USE, apiRateLimit: 1000, auditRetentionDays: 0, messagesPerMonth: 1000 },
         features: PREMIUM_FEATURES,
     },
     {
@@ -133,7 +134,7 @@ const LINEUP = [
         sortOrder: 4,
         isPublic: true,
         highlight: false,
-        limits: { maxBranches: 100000, maxStaff: 100000, maxMenuItems: 100000, maxTables: 100000, apiRateLimit: 5000, auditRetentionDays: 0 },
+        limits: { maxBranches: 100000, maxStaff: 100000, maxMenuItems: 100000, maxTables: 100000, apiRateLimit: 5000, auditRetentionDays: 0, messagesPerMonth: 0 },
         features: { ...PREMIUM_FEATURES },
     },
 ];

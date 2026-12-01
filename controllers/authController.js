@@ -630,6 +630,11 @@ exports.register = async (req, res) => {
             role: 'customer',  // public registration always → customer
         });
 
+        // Customer Follow-up: optional marketing consent at signup. Never fails or delays registration.
+        if (req.body.followupConsent === true) {
+            await require('./followupConsentController').recordSignupConsent(req, user);
+        }
+
         const session = await issueSession(req, res, user);
         return res.status(201).json({
             success: true,

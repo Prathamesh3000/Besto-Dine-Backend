@@ -46,6 +46,7 @@ const GLOBAL_UNIQUE = {
     'MarketingSetting:key': 'platform config',
     'Order:orderId': 'random per-order suffix; create retries on collision (see test below)',
     'OtpSendCounter:mobile,day': 'customer mobile is a global identity',
+    'PlatformSuppression:phoneHash': 'platform-wide STOP list: a hashed phone is one global identity (owner decision D4)',
     'PaymentClaim:paymentId': 'a gateway payment id can be claimed once, platform-wide',
     'RefreshSession:tokenHash': 'random token hash',
     'Restaurant:slug': 'tenant URL slug is global',

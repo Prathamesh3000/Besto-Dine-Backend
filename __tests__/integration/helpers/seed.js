@@ -63,6 +63,19 @@ async function createUser(fields) {
     return user;
 }
 
+/**
+ * Re-issue access tokens for users whose sessions the server revoked since they
+ * were created (switching a staff role OFF in Operations signs that role out:
+ * tokenVersion is bumped). Call it before a test that reuses those users.
+ */
+async function refreshTokens(...users) {
+    for (const u of users.flat()) {
+        if (!u || !u._id) continue;
+        const fresh = await User.findById(u._id);
+        if (fresh) u.token = signAccessToken(fresh);
+    }
+}
+
 async function createCustomer(label = 'cust', extra = {}) {
     return createUser({
         name: `Customer ${label}`,
@@ -174,6 +187,7 @@ module.exports = {
     createTable,
     createCustomer,
     createUser,
+    refreshTokens,
     setWallet,
     qrToken,
 };

@@ -24,7 +24,9 @@ function trialPlanSlug() {
  * Mongoose doc or a lean object; a missing plan gives the constant.
  */
 function trialDaysForPlan(plan) {
-    const t = plan && plan.trial;
+    // planTrial: same reading as GET /public/plans (legacy rows carry only
+    // trialDays). Required lazily — publicPlans loads the plan model.
+    const t = plan ? require('./publicPlans').planTrial(plan) : null;
     if (t && t.enabled === true) {
         const d = Number(t.durationDays);
         if (Number.isFinite(d) && d > 0) return Math.round(d);

@@ -482,7 +482,7 @@ describe('GET /telemetry/stats and /telemetry/forecast', () => {
 // ════════════════════════════════════════════════════════════════════════
 describe('GET /crm/customers', () => {
     const LIST_KEYS = ['allergy', 'email', 'id', 'lastVisit', 'loyaltyPoints', 'memberSince', 'name', 'phone',
-        'spending', 'status', 'tagCategory', 'visitCount', 'walletBalance'];
+        'phoneMasked', 'spending', 'status', 'tagCategory', 'visitCount', 'walletBalance'];
 
     test('owner list: customers with orders or wallet only, exact wallet figures, no credentials', async () => {
         const res = await ctx.api.as(C.users.admin).get('/crm/customers');
@@ -495,7 +495,14 @@ describe('GET /crm/customers', () => {
         const a = res.body.customers.find((c) => String(c.id) === String(custA._id));
         expect(a.walletBalance).toBe(150);
         expect(a.loyaltyPoints).toBe(20);
-        expect(a.phone).toBe('9111100001');
+        // CRM phones are masked unless the owner / followupUnmask holder asks for ?unmask=true.
+        expect(a.phone).toBe('+91 ******0001');
+        expect(a.phoneMasked).toBe(true);
+        expect(res.body.canViewFullPhone).toBe(true);
+        const full = await ctx.api.as(C.users.admin).get('/crm/customers?unmask=true');
+        expect(full.body.customers.find((c) => String(c.id) === String(custA._id)).phone).toBe('9111100001');
+        // The cancelled order is not a visit: A has one real visit.
+        expect(a.visitCount).toBe(1);
         const w = res.body.customers.find((c) => String(c.id) === String(custW._id));
         expect(w).toMatchObject({ visitCount: 0, spending: 0, walletBalance: 500, tagCategory: 'New' });
         const b = res.body.customers.find((c) => String(c.id) === String(custB._id));

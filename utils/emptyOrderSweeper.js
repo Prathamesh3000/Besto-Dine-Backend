@@ -28,6 +28,7 @@ const logger = require('./logger');
 const { getIO } = require('./socket');
 const { releaseTableIfSettled } = require('./tableOccupancy');
 const { runWithoutContext } = require('./requestContext');
+const { scanOrderWindowMinutes } = require('./scanOrderWindow');
 
 // Accepts a Restaurant doc, an ObjectId, or an id string; null = all tenants.
 function restaurantIdOf(restaurant) {
@@ -39,9 +40,10 @@ function restaurantIdOf(restaurant) {
 // (browsing menu, picking add-ons, adding items slowly) isn't hit,
 // short enough that a stuck table gets unstuck within one shift.
 const GRACE_MINUTES_DEFAULT = 30;
-// How often the check runs. Cheap (partial indexed filter) — every
-// 15 min so the worst-case stuck duration is grace + 15m.
-const SWEEP_INTERVAL_MINUTES_DEFAULT = 15;
+// How often the check runs. Cheap (partial indexed filter). Every minute so a
+// table held only by a QR scan is released within about a minute of the scan
+// order window (5 min) rather than minutes later.
+const SWEEP_INTERVAL_MINUTES_DEFAULT = 1;
 
 /**
  * @param {object} [opts]
@@ -151,21 +153,45 @@ async function runEmptyOrderSweep({ restaurant } = {}) {
         //    to free.
         let freedGhostTables = 0;
         try {
+            // A table held ONLY by a QR scan (seats on it, none seen within the
+            // scan order window, no order) is released as soon as that window
+            // has passed (utils/scanOrderWindow) - the diner is signed out by
+            // the same event. A table with no seats (staff seated a walk-in
+            // by hand) keeps the longer `graceMinutes` rule above.
+            const scanWindowMin = scanOrderWindowMinutes();
+            const scanCutoff = new Date(Date.now() - scanWindowMin * 60 * 1000);
             const ghostTables = await Table.find({
                 ...tenantScope,
                 status: 'occupied',
-                $or: [{ activeOrder: null }, { activeOrder: { $exists: false } }],
-                updatedAt: { $lt: cutoff },
-            }).select('_id branch restaurant');
+                $and: [
+                    { $or: [{ activeOrder: null }, { activeOrder: { $exists: false } }] },
+                    {
+                        $or: [
+                            { updatedAt: { $lt: cutoff } },
+                            {
+                                'seats.0': { $exists: true },
+                                seats: { $not: { $elemMatch: { lastSeenAt: { $gte: scanCutoff } } } },
+                            },
+                        ],
+                    },
+                ],
+            }).select('_id branch restaurant +seats');
 
             for (const t of ghostTables) {
                 try {
                     // No activeOrder, but never free a table that still
                     // has an unpaid order on it (releaseTableIfSettled).
+                    // Every seat past the scan window = nobody here committed to
+                    // ordering. releaseTableIfSettled would otherwise keep the
+                    // table for a "live" seat (seen within the 30 min idle
+                    // window), so force it for this case only.
+                    const seats = Array.isArray(t.seats) ? t.seats : [];
+                    const scanOnlyAndStale = seats.length > 0
+                        && seats.every((s) => !s.lastSeenAt || new Date(s.lastSeenAt) < scanCutoff);
                     const { freedIds } = await releaseTableIfSettled(
                         t._id,
                         { restaurant: t.restaurant },
-                        { branch: t.branch || null, restaurant: t.restaurant }
+                        { branch: t.branch || null, restaurant: t.restaurant, force: scanOnlyAndStale }
                     );
                     freedGhostTables += freedIds.length;
 
@@ -175,7 +201,7 @@ async function runEmptyOrderSweep({ restaurant } = {}) {
                             io.to(`table:${id}`).emit('session:ended', {
                                 tableId: String(id),
                                 reason: 'inactivity',
-                                graceMinutes,
+                                graceMinutes: (t.seats && t.seats.length) ? scanWindowMin : graceMinutes,
                             });
                         }
                     } catch { /* socket best-effort */ }
@@ -191,6 +217,56 @@ async function runEmptyOrderSweep({ restaurant } = {}) {
         }
 
         freedTables += freedGhostTables;
+
+        // ── Third pass: seats left behind by scans on a table nobody sat at.
+        //    A scan alone no longer occupies a table, so a table that was only
+        //    scanned stays 'free' - but its seats stay held (utils/tableSeats
+        //    prunes idle ones only after TABLE_SEAT_IDLE_MINUTES, 30 by default),
+        //    which can make a small table read "full" to the next diner.
+        //    Once every seat is past the scan order window and the table has no
+        //    open order, nobody is coming: drop them.
+        let clearedSeatTables = 0;
+        let skippedSeatTables = 0;
+        let seatCandidates = 0;
+        try {
+            const seatOnlyTables = await Table.find({
+                ...tenantScope,
+                status: 'free',
+                'seats.0': { $exists: true },
+                seats: { $not: { $elemMatch: { lastSeenAt: { $gte: new Date(Date.now() - scanOrderWindowMinutes() * 60 * 1000) } } } },
+            }).select('_id restaurant');
+            seatCandidates = seatOnlyTables.length;
+            for (const t of seatOnlyTables) {
+                try {
+                    // "Open" = still in the kitchen (paid or not) or served but unpaid,
+                    // within the same 12 h sitting window the table release uses.
+                    // A finished, paid order stays 'served' forever and must NOT
+                    // count - old history would otherwise pin the seats.
+                    const openOrder = await Order.exists({
+                        table: t._id,
+                        restaurant: t.restaurant,
+                        createdAt: { $gte: new Date(Date.now() - 12 * 60 * 60 * 1000) },
+                        $or: [
+                            { status: { $in: ['awaiting-payment', 'new', 'preparing', 'ready'] } },
+                            { status: 'served', paymentStatus: { $ne: 'Paid' } },
+                        ],
+                    });
+                    if (openOrder) { skippedSeatTables += 1; continue; } // a party still cooking / unpaid keeps its seat
+                    const r = await Table.updateOne(
+                        { _id: t._id, restaurant: t.restaurant, status: 'free' },
+                        { $set: { seats: [] } },
+                    );
+                    if (r.modifiedCount) clearedSeatTables += 1;
+                } catch (err) {
+                    logger.error('Scan-seat cleanup failed', { tableId: String(t._id), error: err.message });
+                }
+            }
+        } catch (err) {
+            logger.error('Scan-seat scan error', { error: err.message });
+        }
+        if (seatCandidates > 0) {
+            logger.info('Scan-seat sweep', { candidates: seatCandidates, cleared: clearedSeatTables, keptOpenOrder: skippedSeatTables });
+        }
 
         if (cancelled > 0 || freedTables > 0) {
             logger.info('Empty order sweeper finished', {

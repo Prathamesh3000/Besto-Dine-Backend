@@ -111,6 +111,14 @@ router.get('/:id/performance', protect, adminOnly, featureGate('staffPerformance
 // in their own branch only — controller enforces self-guard,
 // owner-guard, and branch isolation before the bcrypt rotate.
 router.post('/:id/reset-password', ...staffGuard, validate([staffIdParam]), staffController.resetStaffPassword);
+// PUT /api/staff/:id/password - Admin sets a password they choose.
+// Body { newPassword, mustChangePassword? }. Same guards as reset-password
+// (self / owner / branch / rank); policy checked in the controller.
+router.put('/:id/password', ...staffGuard, validate([
+    staffIdParam,
+    body('newPassword').isString().withMessage('New password is required').bail().isLength({ min: 8, max: 128 }).withMessage('Password must be 8 to 128 characters'),
+    body('mustChangePassword').optional().isBoolean().withMessage('mustChangePassword must be true or false').bail().toBoolean(),
+]), staffController.setStaffPassword);
 // POST /api/staff/:id/unlock-login - Clear the per-account login lockout
 // (10 wrong passwords in 15 min) so the staff member can sign in before
 // the 15-minute lock expires on its own. Admin + manager with manageStaff;

@@ -13,6 +13,7 @@ const LANDING_SECTION_KEYS = ['featured', 'about', 'hours', 'location', 'branche
 const LANDING_SOCIAL_KEYS = ['instagram', 'facebook', 'website', 'whatsapp', 'googleMapsUrl'];
 const MAX_COVER_IMAGES = 6;
 const MAX_FEATURED_ITEMS = 8;
+const LOGIN_BANNER_LIMITS = { title: 80, subtitle: 200 };
 
 function landingPageDefaults() {
     return {
@@ -24,6 +25,9 @@ function landingPageDefaults() {
         featuredItems: [],
         sections: Object.fromEntries(LANDING_SECTION_KEYS.map((k) => [k, true])),
         accentColor: '',
+        // Image + headline on the right side of the customer sign-in page.
+        // All empty = the platform default banner.
+        loginBanner: { image: '', title: '', subtitle: '' },
     };
 }
 
@@ -48,6 +52,9 @@ function normalizeLandingPage(raw) {
             k, typeof lp.sections?.[k] === 'boolean' ? lp.sections[k] : d.sections[k],
         ])),
         accentColor: typeof lp.accentColor === 'string' ? lp.accentColor : d.accentColor,
+        loginBanner: Object.fromEntries(['image', 'title', 'subtitle'].map((k) => [
+            k, typeof lp.loginBanner?.[k] === 'string' ? lp.loginBanner[k] : d.loginBanner[k],
+        ])),
     };
 }
 
@@ -56,6 +63,7 @@ module.exports = {
     LANDING_SOCIAL_KEYS,
     MAX_COVER_IMAGES,
     MAX_FEATURED_ITEMS,
+    LOGIN_BANNER_LIMITS,
     landingPageDefaults,
     normalizeLandingPage,
 };

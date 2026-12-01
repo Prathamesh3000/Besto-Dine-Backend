@@ -33,6 +33,12 @@ const PERMISSION_KEYS = [
     // Staff incentives: campaign setup + report. Admin only by default
     // (admins bypass checkPermission); grant to a manager explicitly.
     'incentives',
+    // Customer Follow-up: whole module, and full (unmasked) phone numbers. Off for
+    // every role by default; admins bypass checkPermission.
+    'followup', 'followupUnmask',
+    // Redeem a follow-up code at the counter (look up, then mark redeemed). The owner grants it per staff
+    // member, including waiters and captains. Off for every role by default; admins bypass.
+    'followupRedeem',
 ];
 
 // Internal helper — builds `{ tables: false, ... }` for every catalog key.
@@ -46,6 +52,7 @@ const DEFAULT_PERMISSIONS_BY_ROLE = {
         viewCustomerRequests: true, reservation: true, crm: true,
         viewTips: true, viewPayments: true, refund: true,
         editMenu: true, manageStaff: true, manageRecipe: true, manageStock: true, incentives: false,
+        followup: false, followupUnmask: false, followupRedeem: false,
     },
     captain: {
         tables: true, viewTableDetails: true, mergeTables: true,
@@ -53,6 +60,7 @@ const DEFAULT_PERMISSIONS_BY_ROLE = {
         viewCustomerRequests: true, reservation: true, crm: false,
         viewTips: true, viewPayments: true, refund: false,
         editMenu: false, manageStaff: false, manageRecipe: false, manageStock: false, incentives: false,
+        followup: false, followupUnmask: false, followupRedeem: false,
     },
     chef: {
         tables: false, viewTableDetails: false, mergeTables: false,
@@ -60,6 +68,7 @@ const DEFAULT_PERMISSIONS_BY_ROLE = {
         viewCustomerRequests: false, reservation: false, crm: false,
         viewTips: false, viewPayments: false, refund: false,
         editMenu: false, manageStaff: false, manageRecipe: true, manageStock: true, incentives: false,
+        followup: false, followupUnmask: false, followupRedeem: false,
     },
     waiter: {
         tables: true, viewTableDetails: true, mergeTables: true,
@@ -67,6 +76,7 @@ const DEFAULT_PERMISSIONS_BY_ROLE = {
         viewCustomerRequests: true, reservation: false, crm: false,
         viewTips: true, viewPayments: false, refund: false,
         editMenu: false, manageStaff: false, manageRecipe: false, manageStock: false, incentives: false,
+        followup: false, followupUnmask: false, followupRedeem: false,
     },
     // role 'admin' deliberately omitted — checkPermission auto-bypasses
     // admins, so any default here would be dead code. Sub Admins inherit

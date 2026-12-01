@@ -500,6 +500,12 @@ async function saveLandingPage(req) {
     }
   }
   if (body.accentColor !== undefined) next.accentColor = str(body.accentColor) || '';
+  if (body.loginBanner && typeof body.loginBanner === 'object') {
+    next.loginBanner = { ...current.loginBanner };
+    for (const k of ['image', 'title', 'subtitle']) {
+      if (body.loginBanner[k] !== undefined) next.loginBanner[k] = str(body.loginBanner[k]) || '';
+    }
+  }
 
   doc.landingPage = next;
   await doc.validate();

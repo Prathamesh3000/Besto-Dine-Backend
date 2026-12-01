@@ -9,6 +9,31 @@ const logger = require('../utils/logger');
 const { tenantFilter, pinnedBranchId, strictBranchFilter } = require('../utils/tenantScope');
 const { devError } = require('../utils/AppError');
 const asyncHandler = require('../utils/asyncHandler');
+const FollowupContact = require('../models/followupContact');
+const { toPhoneKey, phoneHash, displayPhone } = require('../utils/followupPhone');
+const { canViewFullPhone } = require('../utils/followupAccess');
+const { recordTenantAudit } = require('../services/tenantAuditService');
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// One definition of a visit and of spend (utils/customerVisits.js): a paid, non-cancelled order.
+// Held, unpaid, partly paid, refunded and cancelled orders are neither visits nor spend.
+const { visitCond, isVisitOrder, visitSpend } = require('../utils/customerVisits');
+
+// '14 March' from a stored month/day, or 'Not shared'.
+const formatMonthDay = (month, day) => (month >= 1 && month <= 12 && day ? `${day} ${MONTHS[month - 1]}` : 'Not shared');
+
+// Phone shown to the admin. Masked ('+91 ******1234') unless `unmask`. 'N/A' when the customer has none.
+function crmPhone(mobile, unmask) {
+    if (!mobile) return 'N/A';
+    if (unmask) return mobile;
+    const key = toPhoneKey(mobile);
+    if (key) return displayPhone(key);
+    const digits = String(mobile).replace(/\D/g, '');
+    return digits.length >= 4 ? `******${digits.slice(-4)}` : '******';
+}
+
+// `?unmask=true` is only honoured for the owner / staff with followupUnmask. Everyone else stays masked.
+const wantsUnmask = (req) => req.query.unmask === 'true' && canViewFullPhone(req.user);
 
 // Tag assignment — centralized so rules are consistent everywhere
 const assignTag = (orderCount, totalSpent) => {
@@ -67,14 +92,19 @@ exports.getAllCustomers = asyncHandler(async (req, res) => {
             { $addFields: {
                 wallet: { $arrayElemAt: ['$wallet', 0] },
                 orderCount: { $size: '$orders' },
-                // Lifetime value counts real orders only: not cancelled, and not a
-                // pay-first order still held until paid ('awaiting-payment').
+                // Visits and lifetime spend use the same orders: paid and not cancelled / held
+                // (utils/customerVisits.js). Owner decision: spend must match the visit rule.
+                visitCount: { $size: { $filter: { input: '$orders', as: 'o', cond: visitCond() } } },
                 totalSpent: { $sum: { $map: {
-                    input: '$orders',
+                    input: { $filter: { input: '$orders', as: 'o', cond: visitCond() } },
                     as: 'o',
-                    in: { $cond: [{ $in: ['$$o.status', ['cancelled', 'awaiting-payment']] }, 0, { $ifNull: ['$$o.total', 0] }] },
+                    in: { $ifNull: ['$$o.total', 0] },
                 } } },
-                lastOrderDate: { $max: '$orders.createdAt' },
+                lastOrderDate: { $max: { $map: {
+                    input: { $filter: { input: '$orders', as: 'o', cond: visitCond() } },
+                    as: 'o',
+                    in: '$$o.createdAt',
+                } } },
             }},
             // Visibility: a Sub Admin only sees customers who have
             // ordered at their branch. Tenant owner sees anyone with
@@ -118,21 +148,33 @@ exports.getAllCustomers = asyncHandler(async (req, res) => {
         })()
     ]);
 
+    const unmask = wantsUnmask(req);
     const customers = customerData.map(c => ({
         id: c._id,
         name: c.name,
         email: c.email,
-        phone: c.mobile || 'N/A',
-        visitCount: c.orderCount,
+        phone: crmPhone(c.mobile, unmask),
+        phoneMasked: !!c.mobile && !unmask,
+        visitCount: c.visitCount,
         lastVisit: c.lastOrderDate ? new Date(c.lastOrderDate).toLocaleDateString('en-US') : 'Never',
         spending: c.totalSpent || 0,
-        tagCategory: assignTag(c.orderCount, c.totalSpent || 0),
+        tagCategory: assignTag(c.visitCount, c.totalSpent || 0),
         status: c.status === 'active' ? 'Active' : 'Inactive',
         loyaltyPoints: c.wallet?.loyaltyPoints || 0,
         walletBalance: c.wallet?.balance || 0,
         memberSince: new Date(c.createdAt).toLocaleDateString('en-US'),
         allergy: c.allergy || ''
     }));
+
+    if (unmask) {
+        const n = customers.filter(c => c.phone !== 'N/A').length;
+        if (n > 0) {
+            await recordTenantAudit(req, {
+                action: 'followup.phone_unmasked', entityType: 'crm_customers',
+                summary: `Full phone numbers shown for ${n} customer${n === 1 ? '' : 's'} in the CRM list`,
+            });
+        }
+    }
 
     const totalCustomers = customers.length;
     const activeCustomers = customers.filter(c => c.status === 'Active').length;
@@ -146,6 +188,7 @@ exports.getAllCustomers = asyncHandler(async (req, res) => {
             guestUsers: guestOrders,
             newCustomers: todayNewCount
         },
+        canViewFullPhone: canViewFullPhone(req.user),
         customers
     });
 }, 'Failed to fetch customers');
@@ -252,7 +295,9 @@ exports.getCustomerDetail = asyncHandler(async (req, res) => {
     });
 
     // Visit History — orders + completed advance bookings
-    const visits = orders.map(o => ({
+    // Visits: only paid, non-cancelled orders (held, unpaid and cancelled orders are not visits).
+    const visitOrders = orders.filter(isVisitOrder);
+    const visits = visitOrders.map(o => ({
         date: new Date(o.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
         timestamp: o.createdAt,
         table: o.table?.name || 'Takeaway',
@@ -285,18 +330,30 @@ exports.getCustomerDetail = asyncHandler(async (req, res) => {
         .slice(0, 10)
         .map(([name, count]) => ({ name, count }));
 
-    // Lifetime value / average exclude cancelled orders and pay-first
-    // orders still held until paid ('awaiting-payment').
-    const spendOrders = orders.filter(o => o.status !== 'cancelled' && o.status !== 'awaiting-payment');
-    const totalSpent = spendOrders.reduce((sum, o) => sum + (o.total || 0), 0);
+    // Lifetime value / average use the same paid, non-cancelled orders as the visit count.
+    const totalSpent = visitSpend(orders);
     const completedBookings = advanceBookings.filter(b => b.status === 'Completed').length;
+
+    // Birthday / anniversary: month and day from FollowupContact only (never User.dob / anniversary).
+    // 'Not shared' when there is no contact row, no consent, or no date.
+    let contact = null;
+    const detailKey = toPhoneKey(customer.mobile);
+    if (detailKey && req.restaurant) {
+        // Birthday / anniversary are a nice-to-have on this page. If the follow-up hash secret is not
+        // configured (production before FOLLOWUP_PHONE_HASH_SECRET is set) the profile must still load.
+        try {
+            contact = await FollowupContact.findOne({ restaurant: req.restaurant._id, phoneHash: phoneHash(detailKey) }).lean();
+        } catch (err) {
+            if (!(err && err.code === 'FOLLOWUP_NOT_CONFIGURED')) throw err;
+        }
+    }
 
     const preferences = {
         favoriteItems: topItems,
         allergy: customer.allergy || '',
         preferredPayment: getMostFrequent(orders.map(o => o.paymentMethod).filter(Boolean)),
         preferredOrderType: getMostFrequent(orders.map(o => o.type)),
-        avgOrderValue: spendOrders.length > 0 ? Math.round(totalSpent / spendOrders.length) : 0
+        avgOrderValue: visitOrders.length > 0 ? Math.round(totalSpent / visitOrders.length) : 0
     };
 
     // Suggestions — from order notes
@@ -309,19 +366,29 @@ exports.getCustomerDetail = asyncHandler(async (req, res) => {
             type: o.type === 'dine-in' ? 'Dine-in' : 'Takeaway'
         }));
 
+    const unmask = wantsUnmask(req);
+    if (unmask && customer.mobile) {
+        await recordTenantAudit(req, {
+            action: 'followup.phone_unmasked', entityType: 'crm_customer', entityId: customer._id,
+            summary: 'Full phone number shown for 1 customer in the CRM profile',
+        });
+    }
+
     res.status(200).json({
         success: true,
         customer: {
             name: customer.name,
             avatar: customer.avatar || null,
-            tag: assignTag(orders.length, totalSpent),
-            phone: customer.mobile || 'N/A',
+            tag: assignTag(visitOrders.length, totalSpent),
+            phone: crmPhone(customer.mobile, unmask),
+            phoneMasked: !!customer.mobile && !unmask,
             email: customer.email,
             address: 'N/A',
-            dob: 'N/A',
-            anniversary: 'N/A',
+            dob: formatMonthDay(contact?.birthdayMonth, contact?.birthdayDay),
+            birthday: formatMonthDay(contact?.birthdayMonth, contact?.birthdayDay),
+            anniversary: formatMonthDay(contact?.anniversaryMonth, contact?.anniversaryDay),
             memberSince: new Date(customer.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
-            totalVisits: orders.length + completedBookings,
+            totalVisits: visitOrders.length + completedBookings,
             totalSpend: totalSpent,
             loyaltyPoints: wallet?.loyaltyPoints || 0,
             walletBalance: wallet?.balance || 0,
@@ -334,6 +401,8 @@ exports.getCustomerDetail = asyncHandler(async (req, res) => {
         suggestions
     });
 }, 'Failed to fetch customer detail');
+
+exports.assignTag = assignTag;
 
 // Helper: get most frequent value in array
 function getMostFrequent(arr) {

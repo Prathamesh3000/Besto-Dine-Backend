@@ -5639,6 +5639,1267 @@
         "x-handler": "c.sendTest"
       }
     },
+    "/api/v1/followup/audit/export": {
+      "post": {
+        "operationId": "postApiV1FollowupAuditExport",
+        "summary": "POST /api/v1/followup/audit/export",
+        "tags": [
+          "followupCustomers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.auditExport"
+      }
+    },
+    "/api/v1/followup/config": {
+      "get": {
+        "operationId": "getApiV1FollowupConfig",
+        "summary": "GET /api/v1/followup/config",
+        "tags": [
+          "followupOffers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.getConfig"
+      },
+      "put": {
+        "operationId": "putApiV1FollowupConfig",
+        "summary": "PUT /api/v1/followup/config",
+        "tags": [
+          "followupOffers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.updateConfig"
+      }
+    },
+    "/api/v1/followup/consent-text": {
+      "get": {
+        "operationId": "getApiV1FollowupConsentText",
+        "summary": "GET /api/v1/followup/consent-text",
+        "tags": [
+          "followupConsent"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "ctrl.getConsentText"
+      }
+    },
+    "/api/v1/followup/contacts": {
+      "post": {
+        "operationId": "postApiV1FollowupContacts",
+        "summary": "POST /api/v1/followup/contacts",
+        "tags": [
+          "followupCustomers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.addContact"
+      }
+    },
+    "/api/v1/followup/contacts/{key}": {
+      "put": {
+        "operationId": "putApiV1FollowupContactsKey",
+        "summary": "PUT /api/v1/followup/contacts/{key}",
+        "tags": [
+          "followupCustomers"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.updateContact"
+      },
+      "delete": {
+        "operationId": "deleteApiV1FollowupContactsKey",
+        "summary": "DELETE /api/v1/followup/contacts/{key}",
+        "tags": [
+          "followupErasure"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect",
+          "adminExclusive",
+          "attachTenant"
+        ],
+        "x-feature-gates": [
+          "customerFollowup"
+        ],
+        "x-handler": "c.eraseContact"
+      }
+    },
+    "/api/v1/followup/contacts/{key}/consent": {
+      "post": {
+        "operationId": "postApiV1FollowupContactsKeyConsent",
+        "summary": "POST /api/v1/followup/contacts/{key}/consent",
+        "tags": [
+          "followupCustomers"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.setConsent"
+      }
+    },
+    "/api/v1/followup/customers": {
+      "get": {
+        "operationId": "getApiV1FollowupCustomers",
+        "summary": "GET /api/v1/followup/customers",
+        "tags": [
+          "followupCustomers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.listCustomers"
+      }
+    },
+    "/api/v1/followup/customers/{key}": {
+      "get": {
+        "operationId": "getApiV1FollowupCustomersKey",
+        "summary": "GET /api/v1/followup/customers/{key}",
+        "tags": [
+          "followupCustomers"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.getCustomer"
+      }
+    },
+    "/api/v1/followup/customers/export": {
+      "get": {
+        "operationId": "getApiV1FollowupCustomersExport",
+        "summary": "GET /api/v1/followup/customers/export",
+        "tags": [
+          "followupDue"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.exportCsv"
+      }
+    },
+    "/api/v1/followup/due": {
+      "get": {
+        "operationId": "getApiV1FollowupDue",
+        "summary": "GET /api/v1/followup/due",
+        "tags": [
+          "followupDue"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.dueList"
+      }
+    },
+    "/api/v1/followup/me": {
+      "get": {
+        "operationId": "getApiV1FollowupMe",
+        "summary": "GET /api/v1/followup/me",
+        "tags": [
+          "followupConsent"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-handler": "ctrl.getMe"
+      },
+      "put": {
+        "operationId": "putApiV1FollowupMe",
+        "summary": "PUT /api/v1/followup/me",
+        "tags": [
+          "followupConsent"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-handler": "ctrl.putMe"
+      }
+    },
+    "/api/v1/followup/mock/inbound": {
+      "post": {
+        "operationId": "postApiV1FollowupMockInbound",
+        "summary": "POST /api/v1/followup/mock/inbound",
+        "tags": [
+          "followupSend"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "w.mockInbound"
+      }
+    },
+    "/api/v1/followup/my-offers": {
+      "get": {
+        "operationId": "getApiV1FollowupMyOffers",
+        "summary": "GET /api/v1/followup/my-offers",
+        "tags": [
+          "followupMyOffers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-feature-gates": [
+          "customerFollowup"
+        ],
+        "x-handler": "c.myOffers"
+      }
+    },
+    "/api/v1/followup/offers": {
+      "get": {
+        "operationId": "getApiV1FollowupOffers",
+        "summary": "GET /api/v1/followup/offers",
+        "tags": [
+          "followupOffers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.listOffers"
+      },
+      "post": {
+        "operationId": "postApiV1FollowupOffers",
+        "summary": "POST /api/v1/followup/offers",
+        "tags": [
+          "followupOffers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.createOffer"
+      }
+    },
+    "/api/v1/followup/offers/{id}": {
+      "get": {
+        "operationId": "getApiV1FollowupOffersId",
+        "summary": "GET /api/v1/followup/offers/{id}",
+        "tags": [
+          "followupOffers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.getOffer"
+      },
+      "put": {
+        "operationId": "putApiV1FollowupOffersId",
+        "summary": "PUT /api/v1/followup/offers/{id}",
+        "tags": [
+          "followupOffers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.updateOffer"
+      }
+    },
+    "/api/v1/followup/offers/{id}/activate": {
+      "post": {
+        "operationId": "postApiV1FollowupOffersIdActivate",
+        "summary": "POST /api/v1/followup/offers/{id}/activate",
+        "tags": [
+          "followupOffers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.activateOffer"
+      }
+    },
+    "/api/v1/followup/offers/{id}/archive": {
+      "post": {
+        "operationId": "postApiV1FollowupOffersIdArchive",
+        "summary": "POST /api/v1/followup/offers/{id}/archive",
+        "tags": [
+          "followupOffers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.archiveOffer"
+      }
+    },
+    "/api/v1/followup/offers/{id}/pause": {
+      "post": {
+        "operationId": "postApiV1FollowupOffersIdPause",
+        "summary": "POST /api/v1/followup/offers/{id}/pause",
+        "tags": [
+          "followupOffers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.pauseOffer"
+      }
+    },
+    "/api/v1/followup/offers/{id}/remind": {
+      "post": {
+        "operationId": "postApiV1FollowupOffersIdRemind",
+        "summary": "POST /api/v1/followup/offers/{id}/remind",
+        "tags": [
+          "followupSend"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.remindOffer"
+      }
+    },
+    "/api/v1/followup/offers/{id}/send": {
+      "post": {
+        "operationId": "postApiV1FollowupOffersIdSend",
+        "summary": "POST /api/v1/followup/offers/{id}/send",
+        "tags": [
+          "followupSend"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.sendOffer"
+      }
+    },
+    "/api/v1/followup/offers/{id}/stats": {
+      "get": {
+        "operationId": "getApiV1FollowupOffersIdStats",
+        "summary": "GET /api/v1/followup/offers/{id}/stats",
+        "tags": [
+          "followupOffers"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.offerStats"
+      }
+    },
+    "/api/v1/followup/outbox": {
+      "get": {
+        "operationId": "getApiV1FollowupOutbox",
+        "summary": "GET /api/v1/followup/outbox",
+        "tags": [
+          "followupSend"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.listOutbox"
+      }
+    },
+    "/api/v1/followup/outbox/{id}/cancel": {
+      "post": {
+        "operationId": "postApiV1FollowupOutboxIdCancel",
+        "summary": "POST /api/v1/followup/outbox/{id}/cancel",
+        "tags": [
+          "followupSend"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.cancelMessage"
+      }
+    },
+    "/api/v1/followup/outbox/{id}/mark-sent": {
+      "post": {
+        "operationId": "postApiV1FollowupOutboxIdMarkSent",
+        "summary": "POST /api/v1/followup/outbox/{id}/mark-sent",
+        "tags": [
+          "followupSend"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.markSent"
+      }
+    },
+    "/api/v1/followup/outbox/{id}/open": {
+      "post": {
+        "operationId": "postApiV1FollowupOutboxIdOpen",
+        "summary": "POST /api/v1/followup/outbox/{id}/open",
+        "tags": [
+          "followupSend"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.openMessage"
+      }
+    },
+    "/api/v1/followup/outbox/{id}/requeue": {
+      "post": {
+        "operationId": "postApiV1FollowupOutboxIdRequeue",
+        "summary": "POST /api/v1/followup/outbox/{id}/requeue",
+        "tags": [
+          "followupSend"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.requeueMessage"
+      }
+    },
+    "/api/v1/followup/outbox/run-now": {
+      "post": {
+        "operationId": "postApiV1FollowupOutboxRunNow",
+        "summary": "POST /api/v1/followup/outbox/run-now",
+        "tags": [
+          "followupSend"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "w.runNow"
+      }
+    },
+    "/api/v1/followup/templates": {
+      "get": {
+        "operationId": "getApiV1FollowupTemplates",
+        "summary": "GET /api/v1/followup/templates",
+        "tags": [
+          "followupOffers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.listTemplates"
+      }
+    },
+    "/api/v1/followup/templates/{key}": {
+      "put": {
+        "operationId": "putApiV1FollowupTemplatesKey",
+        "summary": "PUT /api/v1/followup/templates/{key}",
+        "tags": [
+          "followupOffers"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.saveTemplate"
+      },
+      "delete": {
+        "operationId": "deleteApiV1FollowupTemplatesKey",
+        "summary": "DELETE /api/v1/followup/templates/{key}",
+        "tags": [
+          "followupOffers"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.resetTemplate"
+      }
+    },
+    "/api/v1/followup/templates/preview": {
+      "post": {
+        "operationId": "postApiV1FollowupTemplatesPreview",
+        "summary": "POST /api/v1/followup/templates/preview",
+        "tags": [
+          "followupOffers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.previewTemplate"
+      }
+    },
+    "/api/v1/followup/usage": {
+      "get": {
+        "operationId": "getApiV1FollowupUsage",
+        "summary": "GET /api/v1/followup/usage",
+        "tags": [
+          "followupOffers"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.getUsage"
+      }
+    },
+    "/api/v1/followup/vouchers": {
+      "get": {
+        "operationId": "getApiV1FollowupVouchers",
+        "summary": "GET /api/v1/followup/vouchers",
+        "tags": [
+          "followupRedeem"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.list"
+      }
+    },
+    "/api/v1/followup/vouchers/{id}/redeem": {
+      "post": {
+        "operationId": "postApiV1FollowupVouchersIdRedeem",
+        "summary": "POST /api/v1/followup/vouchers/{id}/redeem",
+        "tags": [
+          "followupRedeem"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.redeem"
+      }
+    },
+    "/api/v1/followup/vouchers/{id}/void": {
+      "post": {
+        "operationId": "postApiV1FollowupVouchersIdVoid",
+        "summary": "POST /api/v1/followup/vouchers/{id}/void",
+        "tags": [
+          "followupRedeem"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect",
+          "adminExclusive",
+          "attachTenant"
+        ],
+        "x-feature-gates": [
+          "customerFollowup"
+        ],
+        "x-handler": "c.voidRedemption"
+      }
+    },
+    "/api/v1/followup/vouchers/lookup": {
+      "post": {
+        "operationId": "postApiV1FollowupVouchersLookup",
+        "summary": "POST /api/v1/followup/vouchers/lookup",
+        "tags": [
+          "followupRedeem"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.lookup"
+      }
+    },
     "/api/v1/halls": {
       "get": {
         "operationId": "getApiV1Halls",
@@ -6354,7 +7615,8 @@
                     "type": "number"
                   },
                   "supplier": {
-                    "type": "string"
+                    "type": "array",
+                    "items": {}
                   },
                   "expiryDate": {
                     "type": "string",
@@ -6499,7 +7761,8 @@
                     "type": "number"
                   },
                   "supplier": {
-                    "type": "string"
+                    "type": "array",
+                    "items": {}
                   },
                   "expiryDate": {
                     "type": "string",
@@ -12064,6 +13327,37 @@
         "x-handler": "listPublicPlans"
       }
     },
+    "/api/v1/public/register-order": {
+      "post": {
+        "operationId": "postApiV1PublicRegisterOrder",
+        "summary": "POST /api/v1/public/register-order",
+        "tags": [
+          "public"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-validators": [
+          "validate"
+        ],
+        "x-middleware": [
+          "registerOrderLimiter"
+        ],
+        "x-handler": "createRegisterOrder"
+      }
+    },
     "/api/v1/public/register-restaurant": {
       "post": {
         "operationId": "postApiV1PublicRegisterRestaurant",
@@ -12102,6 +13396,10 @@
                     "type": "string"
                   },
                   "utm": {
+                    "type": "array",
+                    "items": {}
+                  },
+                  "payment": {
                     "type": "array",
                     "items": {}
                   }
@@ -12352,6 +13650,57 @@
           "slugCheckLimiter"
         ],
         "x-handler": "slugAvailability"
+      }
+    },
+    "/api/v1/public/start-trial": {
+      "post": {
+        "operationId": "postApiV1PublicStartTrial",
+        "summary": "POST /api/v1/public/start-trial",
+        "tags": [
+          "public"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string"
+                  },
+                  "utm": {
+                    "type": "array",
+                    "items": {}
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-validators": [
+          "startTrialRules"
+        ],
+        "x-middleware": [
+          "startTrialLimiter"
+        ],
+        "x-handler": "startTrial"
       }
     },
     "/api/v1/purchase-orders": {
@@ -14997,9 +16346,6 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "amount": {
-                    "type": "number"
-                  },
                   "method": {
                     "type": "string"
                   },
@@ -15091,22 +16437,6 @@
           },
           "403": {
             "description": "Forbidden / feature locked / missing permission."
-          }
-        },
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "txnRef": {
-                    "type": "string"
-                  }
-                },
-                "additionalProperties": true
-              }
-            }
           }
         },
         "security": [],
@@ -15242,6 +16572,63 @@
           "validate"
         ],
         "x-handler": "staffController.deleteStaff"
+      }
+    },
+    "/api/v1/staff/{id}/password": {
+      "put": {
+        "operationId": "putApiV1StaffIdPassword",
+        "summary": "PUT /api/v1/staff/{id}/password",
+        "tags": [
+          "staff"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "newPassword": {
+                    "type": "string"
+                  },
+                  "mustChangePassword": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "security": [],
+        "x-validators": [
+          "validate"
+        ],
+        "x-handler": "staffController.setStaffPassword"
       }
     },
     "/api/v1/staff/{id}/performance": {
@@ -15528,8 +16915,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.getAddonCatalog"
       }
@@ -15561,8 +16952,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.getPlatformAnalytics"
       }
@@ -15604,11 +16999,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.getPaymentApprovalDetail"
       }
@@ -15650,11 +17049,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.getPlanChangeDetail"
       }
@@ -15696,11 +17099,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.getSignupApplication"
       }
@@ -15758,13 +17165,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.updateSignupReviewNote"
@@ -15797,8 +17206,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.listAuditLogs"
       }
@@ -15830,8 +17243,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.exportAuditLogs"
       }
@@ -15863,10 +17280,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.purgeExpiredAuditLogs"
@@ -15899,8 +17318,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "blog.listBlogPosts"
       },
@@ -15957,14 +17380,16 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
-          "superAdminFull"
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule"
         ],
         "x-handler": "blog.createBlogPost"
       }
@@ -16006,8 +17431,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "blog.getBlogPost"
       },
@@ -16047,14 +17476,16 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
-          "superAdminFull"
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule"
         ],
         "x-handler": "blog.updateBlogPost"
       },
@@ -16094,14 +17525,16 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
-          "superAdminFull"
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule"
         ],
         "x-handler": "blog.deleteBlogPost"
       }
@@ -16133,11 +17566,13 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-middleware": [
-          "superAdminFull",
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule",
           "upload.single"
         ],
         "x-handler": "blog.uploadBlogCover"
@@ -16170,10 +17605,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "async (_req, res) => { const summary = await checkDormantTenants(); res.json({ success: true, summar"
@@ -16206,8 +17643,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.listLeads"
       }
@@ -16249,8 +17690,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.getLead"
       },
@@ -16290,14 +17735,16 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
-          "superAdminFull"
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule"
         ],
         "x-handler": "ctrl.updateLead"
       },
@@ -16337,13 +17784,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.deleteLead"
@@ -16376,8 +17825,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.getMarketingSettings"
       },
@@ -16407,11 +17860,13 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-middleware": [
-          "superAdminFull"
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule"
         ],
         "x-handler": "ctrl.updateMarketingSettings"
       }
@@ -16443,11 +17898,13 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-middleware": [
-          "superAdminFull",
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule",
           "upload.single"
         ],
         "x-handler": "ctrl.uploadMarketingLogo"
@@ -16480,11 +17937,13 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-middleware": [
-          "superAdminFull",
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule",
           "upload.single"
         ],
         "x-handler": "ctrl.uploadMarketingScreenshot"
@@ -16517,8 +17976,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "opsCtrl.getPresets"
       }
@@ -16550,8 +18013,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.listPendingApprovals"
       }
@@ -16593,13 +18060,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.approvePlanChangeRequest"
@@ -16661,13 +18130,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.rejectPlanChangeRequest"
@@ -16700,8 +18171,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.listPlans"
       },
@@ -16750,13 +18225,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "createPlanRules"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.createPlan"
@@ -16818,13 +18295,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "updatePlanRules"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.updatePlan"
@@ -16865,13 +18344,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.deletePlan"
@@ -16914,13 +18395,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.archivePlan"
@@ -16963,13 +18446,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.pushPlanToTenants"
@@ -17012,13 +18497,331 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
+        ],
         "x-handler": "ctrl.getPlanTenantImpact"
+      }
+    },
+    "/api/v1/superadmin/platform-staff": {
+      "get": {
+        "operationId": "getApiV1SuperadminPlatformStaff",
+        "summary": "GET /api/v1/superadmin/platform-staff",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "platformStaff.listStaff"
+      },
+      "post": {
+        "operationId": "postApiV1SuperadminPlatformStaff",
+        "summary": "POST /api/v1/superadmin/platform-staff",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "platformStaff.createStaff"
+      }
+    },
+    "/api/v1/superadmin/platform-staff/{id}": {
+      "get": {
+        "operationId": "getApiV1SuperadminPlatformStaffId",
+        "summary": "GET /api/v1/superadmin/platform-staff/{id}",
+        "tags": [
+          "superadmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-validators": [
+          "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "platformStaff.getStaff"
+      },
+      "patch": {
+        "operationId": "patchApiV1SuperadminPlatformStaffId",
+        "summary": "PATCH /api/v1/superadmin/platform-staff/{id}",
+        "tags": [
+          "superadmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-validators": [
+          "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "platformStaff.updateStaff"
+      }
+    },
+    "/api/v1/superadmin/platform-staff/{id}/activity": {
+      "get": {
+        "operationId": "getApiV1SuperadminPlatformStaffIdActivity",
+        "summary": "GET /api/v1/superadmin/platform-staff/{id}/activity",
+        "tags": [
+          "superadmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-validators": [
+          "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "platformStaff.staffActivity"
+      }
+    },
+    "/api/v1/superadmin/platform-staff/{id}/reset-password": {
+      "post": {
+        "operationId": "postApiV1SuperadminPlatformStaffIdResetPassword",
+        "summary": "POST /api/v1/superadmin/platform-staff/{id}/reset-password",
+        "tags": [
+          "superadmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-validators": [
+          "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "platformStaff.resetStaffPassword"
+      }
+    },
+    "/api/v1/superadmin/platform-staff/modules": {
+      "get": {
+        "operationId": "getApiV1SuperadminPlatformStaffModules",
+        "summary": "GET /api/v1/superadmin/platform-staff/modules",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "platformStaff.listModules"
       }
     },
     "/api/v1/superadmin/restaurants": {
@@ -17048,8 +18851,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.listRestaurants"
       },
@@ -17113,13 +18920,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "createRestaurantRules"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.createRestaurant"
@@ -17162,8 +18971,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.getRestaurant"
       },
@@ -17203,13 +19016,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.updateRestaurant"
@@ -17271,13 +19086,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.addRestaurantAddon"
@@ -17328,13 +19145,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.cancelRestaurantAddon"
@@ -17377,13 +19196,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.approveSignup"
@@ -17445,13 +19266,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.assignPlan"
@@ -17494,13 +19317,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "backup.createBackup"
@@ -17543,8 +19368,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "backup.listBackups"
       }
@@ -17594,8 +19423,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "backup.downloadBackup"
       },
@@ -17643,13 +19476,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "backup.deleteBackup"
@@ -17692,13 +19527,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.cancelSubscription"
@@ -17741,16 +19578,88 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.confirmPayment"
+      }
+    },
+    "/api/v1/superadmin/restaurants/{id}/extend-trial": {
+      "post": {
+        "operationId": "postApiV1SuperadminRestaurantsIdExtendTrial",
+        "summary": "POST /api/v1/superadmin/restaurants/{id}/extend-trial",
+        "tags": [
+          "superadmin"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "days": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "days"
+                ],
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-validators": [
+          "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule"
+        ],
+        "x-handler": "ctrl.extendTrial"
       }
     },
     "/api/v1/superadmin/restaurants/{id}/operations": {
@@ -17790,11 +19699,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "opsCtrl.getRestaurantOperations"
       },
@@ -17834,13 +19747,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "opsCtrl.updateRestaurantOperations"
@@ -17891,13 +19806,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "opsCtrl.updateBranchOperations"
@@ -17946,13 +19863,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "opsCtrl.deleteBranchOperations"
@@ -17995,13 +19914,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "opsCtrl.previewRestaurantOperations"
@@ -18063,13 +19984,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.createPlanChangeRequest"
@@ -18112,13 +20035,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.reactivateRestaurant"
@@ -18180,13 +20105,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.rejectSignup"
@@ -18229,13 +20156,15 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.resendRestaurantInvitation"
@@ -18278,16 +20207,265 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
         ],
         "x-validators": [
           "validate"
         ],
         "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
           "superAdminFull"
         ],
         "x-handler": "ctrl.suspendRestaurant"
+      }
+    },
+    "/api/v1/superadmin/signup-leads": {
+      "get": {
+        "operationId": "getApiV1SuperadminSignupLeads",
+        "summary": "GET /api/v1/superadmin/signup-leads",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "signupLeadListRules"
+        ],
+        "x-handler": "signupLeads.listSignupLeads"
+      }
+    },
+    "/api/v1/superadmin/signup-leads/{slug}": {
+      "patch": {
+        "operationId": "patchApiV1SuperadminSignupLeadsSlug",
+        "summary": "PATCH /api/v1/superadmin/signup-leads/{slug}",
+        "tags": [
+          "superadmin"
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "stage": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-validators": [
+          "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule"
+        ],
+        "x-handler": "signupLeads.updateSignupLead"
+      }
+    },
+    "/api/v1/superadmin/signup-leads/{slug}/notes": {
+      "post": {
+        "operationId": "postApiV1SuperadminSignupLeadsSlugNotes",
+        "summary": "POST /api/v1/superadmin/signup-leads/{slug}/notes",
+        "tags": [
+          "superadmin"
+        ],
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-validators": [
+          "validate"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminOrModule"
+        ],
+        "x-handler": "signupLeads.addSignupLeadNote"
+      }
+    },
+    "/api/v1/superadmin/signup-leads/export.csv": {
+      "get": {
+        "operationId": "getApiV1SuperadminSignupLeadsExportCsv",
+        "summary": "GET /api/v1/superadmin/signup-leads/export.csv",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "signupLeadListRules"
+        ],
+        "x-handler": "signupLeads.exportSignupLeadsCsv"
+      }
+    },
+    "/api/v1/superadmin/signup-leads/summary": {
+      "get": {
+        "operationId": "getApiV1SuperadminSignupLeadsSummary",
+        "summary": "GET /api/v1/superadmin/signup-leads/summary",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
+        ],
+        "x-handler": "signupLeads.signupLeadsSummary"
       }
     },
     "/api/v1/superadmin/subscription-payments": {
@@ -18317,8 +20495,12 @@
           }
         ],
         "x-auth": [
-          "protect",
-          "superAdminOnly"
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity"
         ],
         "x-handler": "ctrl.listSubscriptionPayments"
       }
@@ -18440,6 +20622,51 @@
           "inventory"
         ],
         "x-handler": "sc.getOne"
+      },
+      "patch": {
+        "operationId": "patchApiV1SupplierInvoicesId",
+        "summary": "PATCH /api/v1/supplier-invoices/{id}",
+        "tags": [
+          "supplierInvoice"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect",
+          "adminOnly",
+          "attachTenant"
+        ],
+        "x-feature-gates": [
+          "inventory"
+        ],
+        "x-handler": "sc.update"
       }
     },
     "/api/v1/supplier-invoices/{id}/payments": {
@@ -19380,6 +21607,44 @@
         "x-handler": "freeTable"
       }
     },
+    "/api/v1/tables/{id}/occupy": {
+      "post": {
+        "operationId": "postApiV1TablesIdOccupy",
+        "summary": "POST /api/v1/tables/{id}/occupy",
+        "tags": [
+          "table"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-validators": [
+          "validate"
+        ],
+        "x-handler": "occupyTable"
+      }
+    },
     "/api/v1/tables/{id}/qr-token": {
       "post": {
         "operationId": "postApiV1TablesIdQrToken",
@@ -19600,6 +21865,41 @@
           "validate"
         ],
         "x-handler": "mergeTables"
+      }
+    },
+    "/api/v1/tables/move": {
+      "post": {
+        "operationId": "postApiV1TablesMove",
+        "summary": "POST /api/v1/tables/move",
+        "tags": [
+          "table"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "captainOrAdmin"
+        ],
+        "x-handler": "moveTable"
       }
     },
     "/api/v1/tables/scan/{qrToken}": {

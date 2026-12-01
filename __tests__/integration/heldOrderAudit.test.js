@@ -112,6 +112,7 @@ describe('held orders are not placed / handled / spent orders', () => {
         expect(list.status).toBe(200);
         const row = list.body.customers.find((c) => String(c.id) === String(cust._id));
         expect(row.spending).toBe(300);
+        expect(row.visitCount).toBe(1);   // the held order is not a visit
         const one = await ctx.api.as(T.users.admin).get(`/crm/customers/${cust._id}`);
         expect(one.status).toBe(200);
         expect(one.body.customer.totalSpend).toBe(300);

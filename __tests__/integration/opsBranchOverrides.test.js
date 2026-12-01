@@ -16,7 +16,7 @@
  */
 const path = require('path');
 const { useIntegrationApp } = require('./helpers/harness');
-const { seedTenant, createUser, createTable } = require('./helpers/seed');
+const { seedTenant, createUser, createTable, refreshTokens } = require('./helpers/seed');
 const { scanTable } = require('./helpers/http');
 
 const BACKEND = path.join(__dirname, '..', '..');
@@ -61,6 +61,10 @@ beforeAll(async () => {
     saFull = await createUser({ name: 'Root', email: 'root.opsb@platform.test', role: 'superadmin', superadminLevel: 'full' });
     saSupport = await createUser({ name: 'Support', email: 'support.opsb@platform.test', role: 'superadmin', superadminLevel: 'support' });
 });
+
+// Removing a role for a branch signs that branch's staff out on the server
+// (tokenVersion bump): re-issue tokens so each test starts signed in.
+beforeEach(async () => { await refreshTokens(Object.values(T.users), waiterB); });
 
 afterEach(async () => {
     await Restaurant.updateOne({ _id: T.restaurant._id }, { $unset: { operations: 1 }, $set: { operationsByBranch: [] } });

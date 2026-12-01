@@ -33,6 +33,19 @@ function trialShape(p) {
     return { enabled, durationDays };
 }
 
+/**
+ * trialShape for a plan that may be a hydrated Mongoose document. Hydration
+ * fills a missing `trial` sub-document with its schema default
+ * ({ enabled: false }), which would hide the trial of a legacy row that only
+ * has `trialDays`. A default-filled `trial` is therefore ignored, so signup
+ * reads a plan exactly the way GET /public/plans shows it.
+ */
+function planTrial(p) {
+    if (!p) return trialShape(null);
+    const defaulted = typeof p.$isDefault === 'function' && p.$isDefault('trial.enabled');
+    return trialShape({ trial: defaulted ? null : p.trial, trialDays: p.trialDays });
+}
+
 /** Numeric rank; 0 is valid, missing (pre-migration row) reads as 0. */
 function tierOf(p) {
     const n = Number(p?.tier);
@@ -106,6 +119,7 @@ const publicPlansCache = listCache.create({
 module.exports = {
     PUBLIC_PLANS_TTL_MS,
     trialShape,
+    planTrial,
     tierOf,
     highlightsOf,
     publicPlanShape,

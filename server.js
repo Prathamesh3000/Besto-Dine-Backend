@@ -270,6 +270,9 @@ require('./utils/shiftAutoCloser').startScheduledShiftAutoClose();
 // ─── Webhook delivery — retries pending outbound webhooks (module `publicApi`) ─
 require('./utils/webhookService').startScheduledWebhookDelivery();
 
+// ─── Customer Follow-up outbox worker (mock provider) — FOLLOWUP_OUTBOX_DISABLED=true to opt out ───
+require('./services/followupWorker').startFollowupOutboxJob();
+
 // ─── Start Server ────────────────────────────────────────────────────────────
 server.listen(port, () => {
     logger.info(`Server is running on port: ${port}`);

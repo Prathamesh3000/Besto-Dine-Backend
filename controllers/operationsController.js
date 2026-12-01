@@ -382,7 +382,81 @@ async function buildImpact(restaurant, afterRestaurant, { branchId = null } = {}
  * the payload tells a branch-aware client whether the change concerns it
  * (null = tenant profile).
  */
-async function notifyOperationsUpdated(restaurant, { updatedAt, preset, branchId = null }) {
+// ─── A role's app being switched off / back on ──────────────────────────
+// When the Super Admin removes a floor role (waiter / captain / chef) from a
+// restaurant (or one branch of it):
+//   1. every ACTIVE account with that role is signed out on the server -
+//      revokeAllSessions kills its access token and refresh sessions, so the
+//      next request is a 401 and no device can keep working;
+//   2. the restaurant's admin gets a persisted notification naming the role
+//      and the staff who were signed out (and one when the role comes back);
+//   3. the apps get the change in the operations-updated event (rolesRemoved /
+//      rolesRestored) so an open app signs out at once instead of waiting.
+// Accounts are never deleted: switching the role back on lets them log in.
+const FLOOR_ROLES = ['waiter', 'captain', 'chef'];
+const ROLE_TITLES = { waiter: 'Waiter', captain: 'Captain', chef: 'Chef (kitchen screen)' };
+
+async function applyRoleAccessChanges(restaurant, before, after, { branchId = null } = {}) {
+    const removed = FLOOR_ROLES.filter((r) => before.roles[r] && !after.roles[r]);
+    const restored = FLOOR_ROLES.filter((r) => !before.roles[r] && after.roles[r]);
+    const result = { removed, restored, signedOut: {} };
+    if (!removed.length && !restored.length) return result;
+
+    const scope = branchId ? { branch: new mongoose.Types.ObjectId(String(branchId)) } : {};
+    const where = branchId ? ' for one branch' : '';
+    const { notify } = require('../services/notificationService');
+
+    for (const role of removed) {
+        let staff = [];
+        try {
+            staff = await User.find({ restaurant: restaurant._id, role, status: 'active', ...scope })
+                .select('_id name email').lean();
+            const { revokeAllSessions } = require('./authController');
+            for (const u of staff) {
+                try { await revokeAllSessions(u._id); } catch (err) {
+                    logger.warn(`role removal: could not revoke sessions for ${u._id}: ${err.message}`);
+                }
+            }
+        } catch (err) {
+            logger.warn(`role removal: staff lookup failed for ${role}: ${err.message}`);
+        }
+        result.signedOut[role] = staff.map((u) => ({ _id: String(u._id), name: u.name, email: u.email }));
+        const names = staff.map((u) => u.name || u.email).filter(Boolean);
+        await notify({
+            restaurant: restaurant._id,
+            branch: branchId || null,
+            audience: 'admin',
+            event: EVENTS.NOTIFICATION_NEW,
+            notification: {
+                title: `${ROLE_TITLES[role]} access switched off`,
+                description: `BestoDine switched off the ${ROLE_TITLES[role]} module${where}. `
+                    + (staff.length
+                        ? `${staff.length} account${staff.length === 1 ? ' was' : 's were'} signed out and can no longer use the app: ${names.join(', ')}. `
+                        : 'No active accounts were using it. ')
+                    + 'Accounts are not deleted. If this is a mistake, contact BestoDine support.',
+                category: 'System',
+                priority: 'high',
+            },
+        });
+    }
+    for (const role of restored) {
+        await notify({
+            restaurant: restaurant._id,
+            branch: branchId || null,
+            audience: 'admin',
+            event: EVENTS.NOTIFICATION_NEW,
+            notification: {
+                title: `${ROLE_TITLES[role]} access switched back on`,
+                description: `BestoDine switched the ${ROLE_TITLES[role]} module back on${where}. Staff with this role can sign in again.`,
+                category: 'System',
+                priority: 'medium',
+            },
+        });
+    }
+    return result;
+}
+
+async function notifyOperationsUpdated(restaurant, { updatedAt, preset, branchId = null, rolesRemoved = [], rolesRestored = [] }) {
     try {
         const { getIO, emitToTenantStaff } = require('../utils/socket');
         const io = getIO();
@@ -391,6 +465,8 @@ async function notifyOperationsUpdated(restaurant, { updatedAt, preset, branchId
             updatedAt: toIso(updatedAt),
             preset,
             branchId: branchId ? String(branchId) : null,
+            rolesRemoved,
+            rolesRestored,
         });
     } catch (sockErr) {
         logger.warn('operations update: socket notify failed: ' + sockErr.message);
@@ -487,7 +563,7 @@ exports.updateRestaurantOperations = async (req, res) => {
         if (cc.check && cc.invalid) return res.status(400).json(INVALID_STAMP);
         if (cc.check && cc.stale) return staleResponse(res, restaurant);
 
-        const { impact } = await buildImpact(restaurant, { ...restaurant, operations: candidate });
+        const { impact, before: resolvedBefore, after: resolvedAfter } = await buildImpact(restaurant, { ...restaurant, operations: candidate });
         const beforeStored = restaurant.operations || null;
         const toSave = { ...candidate, updatedAt: new Date(), updatedBy: req.user?._id || null };
 
@@ -512,10 +588,16 @@ exports.updateRestaurantOperations = async (req, res) => {
             details: { before: beforeStored, after: candidate, preset: candidate.preset, impact },
         });
 
-        await notifyOperationsUpdated(restaurant, { updatedAt: toSave.updatedAt, preset: candidate.preset });
+        const roleChanges = await applyRoleAccessChanges(restaurant, resolvedBefore, resolvedAfter);
+        await notifyOperationsUpdated(restaurant, {
+            updatedAt: toSave.updatedAt,
+            preset: candidate.preset,
+            rolesRemoved: roleChanges.removed,
+            rolesRestored: roleChanges.restored,
+        });
 
         const saved = { ...restaurant, operations: toSave };
-        return res.status(200).json({ success: true, data: { ...await buildPayload(saved), warnings, impact } });
+        return res.status(200).json({ success: true, data: { ...await buildPayload(saved), warnings, impact, roleChanges } });
     } catch (err) {
         logger.error('updateRestaurantOperations error: ' + err.message);
         return res.status(500).json({ success: false, message: 'Failed to save operations profile' });
@@ -550,7 +632,7 @@ exports.updateBranchOperations = async (req, res) => {
         const now = new Date();
         const entry = { branch: branch._id, overrides, updatedAt: now };
         const after = withBranchEntry(restaurant, branch._id, entry);
-        const { impact } = await buildImpact(restaurant, after, { branchId: branch._id });
+        const { impact, before: resolvedBefore, after: resolvedAfter } = await buildImpact(restaurant, after, { branchId: branch._id });
 
         // Pinned write: the entry we compared against must still be there
         // unchanged (or still absent), so two racing saves cannot both win.
@@ -588,11 +670,18 @@ exports.updateBranchOperations = async (req, res) => {
             },
         });
 
-        await notifyOperationsUpdated(restaurant, { updatedAt: now, preset: candidate.preset, branchId: branch._id });
+        const roleChanges = await applyRoleAccessChanges(restaurant, resolvedBefore, resolvedAfter, { branchId: branch._id });
+        await notifyOperationsUpdated(restaurant, {
+            updatedAt: now,
+            preset: candidate.preset,
+            branchId: branch._id,
+            rolesRemoved: roleChanges.removed,
+            rolesRestored: roleChanges.restored,
+        });
 
         return res.status(200).json({
             success: true,
-            data: { ...await buildPayload(after), branchId: String(branch._id), branch: branchPayload(after, branch), warnings, impact },
+            data: { ...await buildPayload(after), branchId: String(branch._id), branch: branchPayload(after, branch), warnings, impact, roleChanges },
         });
     } catch (err) {
         logger.error('updateBranchOperations error: ' + err.message);
@@ -614,7 +703,7 @@ exports.deleteBranchOperations = async (req, res) => {
         }
 
         const after = withBranchEntry(restaurant, branch._id, null);
-        const { impact } = await buildImpact(restaurant, after, { branchId: branch._id });
+        const { impact, before: resolvedBefore, after: resolvedAfter } = await buildImpact(restaurant, after, { branchId: branch._id });
         await Restaurant.updateOne(
             { _id: restaurant._id },
             { $pull: { operationsByBranch: { branch: branch._id } } },
@@ -636,11 +725,18 @@ exports.deleteBranchOperations = async (req, res) => {
 
         const now = new Date();
         const { profile } = storedProfile(after);
-        await notifyOperationsUpdated(restaurant, { updatedAt: now, preset: profile.preset, branchId: branch._id });
+        const roleChanges = await applyRoleAccessChanges(restaurant, resolvedBefore, resolvedAfter, { branchId: branch._id });
+        await notifyOperationsUpdated(restaurant, {
+            updatedAt: now,
+            preset: profile.preset,
+            branchId: branch._id,
+            rolesRemoved: roleChanges.removed,
+            rolesRestored: roleChanges.restored,
+        });
 
         return res.status(200).json({
             success: true,
-            data: { ...await buildPayload(after), branchId: String(branch._id), branch: branchPayload(after, branch), impact },
+            data: { ...await buildPayload(after), branchId: String(branch._id), branch: branchPayload(after, branch), impact, roleChanges },
         });
     } catch (err) {
         logger.error('deleteBranchOperations error: ' + err.message);

@@ -384,6 +384,10 @@ exports.downloadComboTemplate = (req, res) => {
 // zero resolved items fail outright.
 exports.importCombosCsv = async (req, res) => {
     try {
+        // POST /combos/import?preview=1: same parsing and validation, nothing written.
+        // Returns the combos that WOULD be created (with their resolved items) so the
+        // admin can review the sheet before confirming the real import.
+        const previewOnly = ['1', 'true'].includes(String(req.query?.preview || '').toLowerCase());
         if (!req.file || !req.file.buffer) {
             return res.status(400).json({ success: false, message: 'CSV file is required (form field: file)' });
         }
@@ -504,6 +508,8 @@ exports.importCombosCsv = async (req, res) => {
 
         const errors = [];
         const skipped = [];
+        const previewItems = [];
+        const warnings = [];
         let created = 0;
 
         // Re-uploading a sheet must not duplicate combos: a row whose name
@@ -575,10 +581,11 @@ exports.importCombosCsv = async (req, res) => {
                 // up are reported but don't fail the row, so the combo
                 // still lands with whatever items did resolve.
                 if (unresolved.length) {
-                    errors.push({ row: rowNum, message: 'Skipped unresolved items: ' + unresolved.join(', ') });
+                    if (previewOnly) warnings.push({ row: rowNum, message: 'Items not found on your menu, will be left out: ' + unresolved.join(', ') });
+                    else errors.push({ row: rowNum, message: 'Skipped unresolved items: ' + unresolved.join(', ') });
                 }
 
-                await Combo.create({
+                const comboDoc = {
                     name,
                     description,
                     price,
@@ -605,13 +612,52 @@ exports.importCombosCsv = async (req, res) => {
                     images: splitList(get('images')).filter(u => u && !isDeadImage(u)),
                     restaurant: restaurantId,
                     branch: branchId,
-                });
-                created += 1;
+                };
+                if (previewOnly) {
+                    previewItems.push({
+                        row: rowNum,
+                        name: comboDoc.name,
+                        description: comboDoc.description,
+                        price: comboDoc.price,
+                        originalPrice: comboDoc.originalPrice,
+                        discount: comboDoc.discount,
+                        discountType: comboDoc.discountType,
+                        vegType: comboDoc.vegType,
+                        serveUpto: comboDoc.serveUpto,
+                        isSpecial: comboDoc.isSpecial,
+                        isHealthy: comboDoc.isHealthy,
+                        availableDays: comboDoc.availableDays,
+                        startTime: comboDoc.startTime,
+                        endTime: comboDoc.endTime,
+                        status: comboDoc.status,
+                        images: comboDoc.images,
+                        categories: comboDoc.categories.map((c) => ({
+                            name: c.name,
+                            items: c.items.map((it) => ({ name: it.name, price: it.price, isVeg: it.isVeg })),
+                        })),
+                    });
+                } else {
+                    await Combo.create(comboDoc);
+                    created += 1;
+                }
             } catch (rowErr) {
                 errors.push({ row: rowNum, message: rowErr.message });
             }
         }
 
+        if (previewOnly) {
+            return res.status(200).json({
+                success: true,
+                preview: true,
+                willCreate: previewItems.length,
+                items: previewItems,
+                skippedCount: skipped.length,
+                skipped,
+                warnings,
+                errorCount: errors.length,
+                errors,
+            });
+        }
         return res.status(200).json({
             success: true,
             created,

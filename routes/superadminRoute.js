@@ -119,6 +119,9 @@ const planFieldChains = () => [
     optNumber('trialDays', { min: 0, max: 3650 }, 'Trial days must be between 0 and 3650'),
     optNumber('sortOrder', {}, 'Sort order must be a number'),
     optObject('limits'),
+    body('limits.messagesPerMonth').optional({ values: 'null' })
+        .custom((v) => isNumberish(v) && Number.isInteger(+v) && +v >= 0)
+        .withMessage('Messages per month must be a whole number of 0 or more'),
     optObject('features'),
     optBool('isPublic'),
     optBool('highlight'),

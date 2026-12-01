@@ -4,6 +4,7 @@ const CouponRedemption = require('../models/couponRedemption');
 const Order = require('../models/order');
 const User = require('../models/user');
 const Wallet = require('../models/wallet');
+const { isVisitOrder, visitSpend } = require('../utils/customerVisits');
 const MenuItem = require('../models/menuItem');
 
 const { tenantFilter, tenantId, strictBranchFilter, pinnedBranchId, branchScopeClause } = require('../utils/tenantScope');
@@ -351,8 +352,10 @@ exports.getCustomerCRM = async (req, res) => {
         }
         
         // Calculate insights
-        const totalSpent = orders.reduce((acc, o) => acc + (o.total || 0), 0);
-        const visitCount = orders.length;
+        // Same visit and spend rule as the CRM (utils/customerVisits.js): paid, non-cancelled orders.
+        // `history` below stays the raw recent-orders list.
+        const totalSpent = visitSpend(orders);
+        const visitCount = orders.filter(isVisitOrder).length;
 
         res.status(200).json({
             success: true,

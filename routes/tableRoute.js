@@ -19,6 +19,7 @@ const {
     freeTable,
     freeAllTables,
     claimTable,
+    occupyTable,
     downloadTablesTemplate,
     importTablesCsv,
 } = require('../controllers/tableController');
@@ -108,6 +109,10 @@ router.get('/', protect, staffOnly, getTables);
 // they QR-scanned, so the admin drawer renders the real diner instead
 // of "Walk-in Guest" while they browse the menu pre-order.
 router.post('/:id/claim', protect, validate([tableIdParam]), claimTable);
+// Guest occupy — "Continue as Guest" at a QR-scanned table. Public, but the
+// signed X-Scan-Token must be for this table (the scan alone no longer
+// occupies it).
+router.post('/:id/occupy', validate([tableIdParam]), occupyTable);
 
 // IMPORTANT — keep /template and /import BEFORE the /:id routes below so the
 // parser doesn't try to treat the literal path segment as an ObjectId.

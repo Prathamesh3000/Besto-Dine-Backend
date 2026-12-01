@@ -19,13 +19,14 @@ beforeAll(async () => {
 });
 
 describe('QR scan openBill flag', () => {
-    test('first scan of a free table: occupied in the response, but no open bill', async () => {
+    test('first scan of a free table: stays free (not occupied until login/guest), no open bill', async () => {
         const table = await createTable(T, { name: 'OB-1', capacity: 4 });
         const { res } = await scanTable(ctx.api, table);
         expect(res.status).toBe(200);
-        expect(res.body.status).toBe('occupied');
+        expect(res.body.status).toBe('free');
         expect(res.body.openBill).toBe(false);
-        // a re-scan of the now-occupied table with no order is still not a bill
+        expect((await Table.findById(table._id).lean()).status).toBe('free');
+        // a re-scan is still not a bill
         const again = await scanTable(ctx.api, table);
         expect(again.res.body.openBill).toBe(false);
     });

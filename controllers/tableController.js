@@ -37,6 +37,7 @@ const { billingStatesForTables } = require('../utils/paymentState');
 // which is exactly what we want — we'd rather fail noisy at deploy than
 // silently issue a never-expiring token.
 const SCAN_TOKEN_TTL = process.env.SCAN_TOKEN_TTL || '4h';
+const { scanOrderWindowMinutes } = require('../utils/scanOrderWindow');
 
 const { tenantFilter, tenantId, pinnedBranchId, branchScopeClause } = require('../utils/tenantScope');
 const { tenantBulkWrite, tenantInsertMany, runAsSystem } = require('../utils/tenantSafe');
@@ -437,21 +438,11 @@ const getTableByToken = async (req, res) => {
         });
         if (!seat.ok) return res.status(seat.status).json(seat.body);
 
-        // Auto-occupy the table on QR scan so the admin dashboard updates in real time.
-        // Skip if it's already occupied/merged/reserved (don't clobber existing state).
-        // Remember whether the table was already taken BEFORE this scan: the
-        // response below reflects the auto-occupy, so the customer app cannot
-        // tell "this scan just seated me" from "someone left a bill here".
-        const wasFreeBeforeScan = effectiveTable.status === 'free';
-        if (effectiveTable.status === 'free') {
-            effectiveTable.status = 'occupied';
-            await effectiveTable.save();
-            try {
-                emitToStaff(getIO(), effectiveTable.branch, EVENTS.TABLE_UPDATED, { tableId: effectiveTable._id, status: 'occupied' });
-            } catch (err) {
-                logger.warn('Socket emit failed:', err.message);
-            }
-        }
+        // A scan alone does NOT occupy the table: anyone holding a photo of
+        // the sticker could otherwise block free tables from anywhere. The
+        // table becomes occupied once the diner commits — logs in
+        // (POST /tables/:id/claim) or continues as guest
+        // (POST /tables/:id/occupy) — or places an order.
 
         // Build the response — include a `restaurant` block the frontend
         // can use to store the active tenant slug + customer-facing
@@ -467,7 +458,7 @@ const getTableByToken = async (req, res) => {
         // `openBill` is true only when a previous party left an unpaid order
         // on this table. A table this very scan occupied (or one that is
         // merely seated, with no order) is NOT an open bill.
-        tableObj.openBill = !wasFreeBeforeScan && effectiveTable.status === 'occupied'
+        tableObj.openBill = effectiveTable.status === 'occupied'
             ? Boolean(await Order.exists({
                 table: effectiveTable._id,
                 status: { $in: ['awaiting-payment', 'new', 'preparing', 'ready', 'served'] },
@@ -561,6 +552,9 @@ const getTableByToken = async (req, res) => {
                 { expiresIn: SCAN_TOKEN_TTL }
             );
             tableObj.scanSessionId = sessionId;
+            // Minutes the diner has to place a first order (utils/scanOrderWindow).
+            // The customer app counts this down and ends the session when it runs out.
+            tableObj.orderWindowMinutes = scanOrderWindowMinutes();
         } catch (err) {
             logger.warn('Scan token sign failed:', err.message);
         }
@@ -1643,6 +1637,10 @@ const claimTable = async (req, res) => {
             isRegistered: true,
             claimedAt: new Date(),
         };
+        // Logging in at the table is the commitment that occupies it (the
+        // scan itself no longer does). Only a free table flips; reserved /
+        // merged / alert keep their state.
+        if (table.status === 'free') table.status = 'occupied';
         await table.save();
 
         try {
@@ -1655,6 +1653,62 @@ const claimTable = async (req, res) => {
     } catch (error) {
         logger.error('claimTable error', { error: error.message });
         return res.status(500).json({ success: false, message: 'Failed to claim table' });
+    }
+};
+
+// Occupy the QR-scanned table for a guest who chose "Continue as Guest".
+// The scan no longer occupies a table (anyone with a photo of the sticker
+// could block it), so a guest — who has no account to claim with — proves
+// presence with the signed X-Scan-Token the scan issued, which must be for
+// THIS table. Idempotent: only a free table flips; anything else is left
+// as is and still answers 200.
+const occupyTable = async (req, res) => {
+    try {
+        const { id } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({ success: false, message: 'Invalid table id' });
+        }
+        if (tablesDisabled(req)) return tablesDisabledReply(res);
+
+        const raw = req.headers['x-scan-token'];
+        if (!raw) {
+            return res.status(401).json({ success: false, code: 'SCAN_TOKEN_REQUIRED', message: 'Please scan the QR code at your table.' });
+        }
+        let decoded;
+        try {
+            decoded = verifyTypedToken(raw, TOKEN_TYPES.SCAN);
+        } catch (err) {
+            return res.status(401).json({
+                success: false,
+                code: err.name === 'TokenExpiredError' ? 'SCAN_TOKEN_EXPIRED' : 'SCAN_TOKEN_INVALID',
+                message: 'Your table session has expired. Please scan the QR code again.',
+            });
+        }
+        if (String(decoded.tableId) !== String(id)) {
+            return res.status(403).json({ success: false, code: 'SCAN_TABLE_MISMATCH', message: 'This session belongs to a different table.' });
+        }
+
+        const table = await Table.findOneAndUpdate(
+            { _id: id, ...tenantFilter(req), isDeleted: { $ne: true }, isActive: { $ne: false }, status: 'free' },
+            { $set: { status: 'occupied' } },
+            { new: true },
+        );
+        if (table) {
+            try {
+                emitToStaff(getIO(), table.branch, EVENTS.TABLE_UPDATED, { tableId: table._id, status: 'occupied' });
+            } catch (err) {
+                logger.warn('Socket emit failed:', err.message);
+            }
+            return res.status(200).json({ success: true, occupied: true });
+        }
+        // Not free (already occupied / reserved / merged) or gone — nothing to do.
+        const current = await Table.findOne({ _id: id, ...tenantFilter(req) }).select('isDeleted isActive status').lean();
+        const unavailable = tableUnavailableError(current);
+        if (unavailable) return res.status(unavailable.status).json(unavailable.body);
+        return res.status(200).json({ success: true, occupied: false });
+    } catch (error) {
+        logger.error('occupyTable error', { error: error.message });
+        return res.status(500).json({ success: false, message: 'Failed to occupy table' });
     }
 };
 
@@ -2020,6 +2074,7 @@ module.exports = {
     freeTable,
     freeAllTables,
     claimTable,
+    occupyTable,
     downloadTablesTemplate,
     importTablesCsv,
 };

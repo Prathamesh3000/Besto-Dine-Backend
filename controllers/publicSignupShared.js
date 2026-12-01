@@ -90,8 +90,10 @@ function frontendBase() {
 
 const planTier = (plan) => (plan && plan.tier !== undefined && plan.tier !== null ? Number(plan.tier) : 0);
 
+// Same reading as GET /public/plans: a legacy row with only trialDays > 0
+// is a trial plan (the signup page shows it as one).
 function isTrialPlan(plan) {
-    return !!(plan && plan.trial && plan.trial.enabled === true);
+    return !!plan && require('../utils/publicPlans').planTrial(plan).enabled === true;
 }
 
 // Free = nothing to charge on any cycle and self-serve tier. An
@@ -119,6 +121,14 @@ function signupModeForPlan(plan) {
     return null;
 }
 
+// Plans created before isPublic / isActive existed have no such field; the
+// schema default for both is true, so only an explicit `false` hides a plan.
+// Must match GET /public/plans (utils/publicPlans.js) exactly — a plan the
+// signup page lists must also pass the signup check (a strict `true` filter
+// missed those legacy rows and answered INVALID_PLAN for a listed plan).
+const ACTIVE_PLAN = { isActive: { $ne: false } };
+const VISIBLE_PLAN = { isPublic: { $ne: false }, isActive: { $ne: false } };
+
 /**
  * The plan a self-service trial runs on: TRIAL_PLAN_SLUG / the legacy
  * SELF_SIGNUP_TRIAL_PLAN (default 'gold') when that plan is active, else
@@ -128,14 +138,20 @@ function signupModeForPlan(plan) {
  * when nothing qualifies.
  */
 async function resolveTrialPlan({ legacyFallback = false } = {}) {
-    let plan = await SubscriptionPlan.findOne({ slug: trialPlanSlug(), isActive: true });
+    let plan = await SubscriptionPlan.findOne({ slug: trialPlanSlug(), ...ACTIVE_PLAN });
     if (!plan) {
-        plan = await SubscriptionPlan.findOne({ isActive: true, isPublic: true, 'trial.enabled': true })
-            .sort({ sortOrder: 1, price: 1 });
+        plan = await SubscriptionPlan.findOne({
+            ...VISIBLE_PLAN,
+            $or: [
+                { 'trial.enabled': true },
+                // legacy rows: no `trial` object, trial length in trialDays
+                { 'trial.enabled': { $exists: false }, trialDays: { $gt: 0 } },
+            ],
+        }).sort({ sortOrder: 1, price: 1 });
     }
     if (!plan && legacyFallback) {
-        plan = await SubscriptionPlan.findOne({ isActive: true, price: { $gt: 0 } }).sort({ price: 1 });
-        if (!plan) plan = await SubscriptionPlan.findOne({ isActive: true }).sort({ price: 1 });
+        plan = await SubscriptionPlan.findOne({ ...ACTIVE_PLAN, price: { $gt: 0 } }).sort({ price: 1 });
+        if (!plan) plan = await SubscriptionPlan.findOne(ACTIVE_PLAN).sort({ price: 1 });
     }
     return plan;
 }
@@ -143,7 +159,7 @@ async function resolveTrialPlan({ legacyFallback = false } = {}) {
 /** Public, active plan by id — the only plans a signup form may name. */
 async function findPublicPlan(planId) {
     if (typeof planId !== 'string' || !/^[0-9a-fA-F]{24}$/.test(planId)) return null;
-    return SubscriptionPlan.findOne({ _id: planId, isPublic: true, isActive: true });
+    return SubscriptionPlan.findOne({ _id: planId, ...VISIBLE_PLAN });
 }
 
 // ─── Slug ────────────────────────────────────────────────────────────────

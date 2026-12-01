@@ -9,6 +9,7 @@ const { publicOperationsOf } = require('../utils/operationsProfile');
 const { checkExplicitRestaurantSlug } = require('../utils/reservedSlugs');
 const mongoose = require('mongoose');
 const Settings = require('../models/settings');
+const { normalizeLandingPage } = require('../utils/landingPage');
 const { isStrongPassword, STRONG_PASSWORD_MESSAGE } = require('../utils/passwordPolicy');
 const { normalizeMobile } = require('../utils/mobile');
 const { slugify, slugFromName, slugIssue, suggestSlugs } = require('../utils/signupSlug');
@@ -163,6 +164,11 @@ exports.getRestaurantBySlug = async (req, res) => {
             return res.status(404).json({ success: false, message: 'Restaurant not found' });
         }
 
+        // Customer sign-in banner chosen by the admin (tenant-level Settings).
+        const settingsDoc = await Settings.findOne({ restaurant: restaurant._id, branch: null })
+            .select('landingPage.loginBanner').lean();
+        const loginBanner = normalizeLandingPage({ loginBanner: settingsDoc?.landingPage?.loginBanner }).loginBanner;
+
         // Tenant profile rarely changes — let the browser cache it for
         // 60s with a 5-minute stale-while-revalidate window. `private`
         // because feature flags here can vary across plans (we don't
@@ -177,6 +183,7 @@ exports.getRestaurantBySlug = async (req, res) => {
                 city: restaurant.city || '',
                 phone: restaurant.contactPhone || '',
                 logo: restaurant.logo || '',
+                loginBanner,
                 features: publicFeaturesOf(restaurant),
                 operations: publicOperationsOf(restaurant),
             },

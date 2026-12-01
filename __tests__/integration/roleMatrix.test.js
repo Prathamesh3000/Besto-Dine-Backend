@@ -200,6 +200,49 @@ const EXPECTED = [
     // CRM
     ['GET', '/crm/customers', adminPerm('crm')],
     ['GET', '/crm/customers/:id', adminPerm('crm')],
+    // customer follow-up (plan key customerFollowup, staff permission followup)
+    ['GET', '/followup/me', CUSTOMER],
+    ['PUT', '/followup/me', CUSTOMER, { denyOnly: true }],
+    ['GET', '/followup/customers', adminPerm('followup')],
+    ['GET', '/followup/customers/:key', adminPerm('followup')],
+    ['GET', '/followup/customers/export', adminPerm('followup')],
+    ['GET', '/followup/due', adminPerm('followup')],
+    ['DELETE', '/followup/contacts/:key', OWNER, { denyOnly: true }],          // owner only (adminExclusive): erases a contact
+    ['GET', '/followup/my-offers', CUSTOMER],
+    ['POST', '/followup/outbox/run-now', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/mock/inbound', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/contacts', adminPerm('followup'), { denyOnly: true }],
+    ['PUT', '/followup/contacts/:key', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/contacts/:key/consent', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/audit/export', adminPerm('followup'), { denyOnly: true }],
+    // customer follow-up 1b: offers, templates, settings, sending, send log (wa.me link mode)
+    ['GET', '/followup/offers', adminPerm('followup')],
+    ['POST', '/followup/offers', adminPerm('followup'), { denyOnly: true }],
+    ['GET', '/followup/offers/:id', adminPerm('followup')],
+    ['PUT', '/followup/offers/:id', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/offers/:id/activate', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/offers/:id/pause', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/offers/:id/archive', adminPerm('followup'), { denyOnly: true }],
+    ['GET', '/followup/offers/:id/stats', adminPerm('followup')],
+    ['GET', '/followup/templates', adminPerm('followup')],
+    ['POST', '/followup/templates/preview', adminPerm('followup'), { denyOnly: true }],
+    ['PUT', '/followup/templates/:key', adminPerm('followup'), { denyOnly: true }],
+    ['DELETE', '/followup/templates/:key', adminPerm('followup'), { denyOnly: true }],
+    ['GET', '/followup/config', adminPerm('followup')],
+    ['PUT', '/followup/config', adminPerm('followup'), { denyOnly: true }],
+    ['GET', '/followup/usage', adminPerm('followup')],
+    ['POST', '/followup/offers/:id/send', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/offers/:id/remind', adminPerm('followup'), { denyOnly: true }],
+    ['GET', '/followup/outbox', adminPerm('followup')],
+    ['POST', '/followup/outbox/:id/open', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/outbox/:id/mark-sent', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/outbox/:id/cancel', adminPerm('followup'), { denyOnly: true }],
+    // customer follow-up 1c: re-queue a cancelled message, counter redemption (lookup never consumes a code)
+    ['POST', '/followup/outbox/:id/requeue', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/vouchers/lookup', staffPerm('followupRedeem'), { denyOnly: true }],   // admin; manager/captain/waiter only with the flag
+    ['POST', '/followup/vouchers/:id/redeem', staffPerm('followupRedeem'), { denyOnly: true }],
+    ['POST', '/followup/vouchers/:id/void', OWNER, { denyOnly: true }],   // owner only (adminExclusive)
+    ['GET', '/followup/vouchers', adminPerm('followup')],
     // decoration packages / halls
     ['GET', '/decoration-packages/template', ADMIN],
     ['POST', '/decoration-packages/import', ADMIN],
@@ -353,6 +396,7 @@ const EXPECTED = [
     ['PUT', '/staff/:id', adminPerm('manageStaff')],
     ['GET', '/staff/:id/performance', ADMIN],
     ['POST', '/staff/:id/reset-password', adminPerm('manageStaff')],
+    ['PUT', '/staff/:id/password', adminPerm('manageStaff')],
     ['POST', '/staff/:id/unlock-login', adminPerm('manageStaff')],
     ['DELETE', '/staff/:id', adminPerm('manageStaff')],
     // staff wallet + tips (settlements)
@@ -491,12 +535,99 @@ const EXPECTED = [
     ['GET', '/wallet/admin/reports', ADMIN],
     ['POST', '/wallet/admin/adjust', ADMIN],
     ['POST', '/wallet/admin/set-status', ADMIN],
+    // audit log (adminOnly; managers are narrowed to their own actions in the controller)
+    ['GET', '/audit', ADMIN],
+    ['GET', '/audit/export', ADMIN],
+    // daily cash closing (adminOnly; amending a CLOSED day is admin-role only, checked in the controller)
+    ['GET', '/cash-closings/preview', ADMIN],
+    ['GET', '/cash-closings', ADMIN],
+    ['GET', '/cash-closings/:id', ADMIN],
+    ['POST', '/cash-closings/open', ADMIN],
+    ['POST', '/cash-closings/close', ADMIN],
+    ['PATCH', '/cash-closings/:id', ADMIN],
+    // developer console: owner only (adminExclusive) + `publicApi` feature gate
+    ['GET', '/developer/meta', OWNER],
+    ['GET', '/developer/api-keys', OWNER],
+    ['GET', '/developer/webhooks', OWNER],
+    ['GET', '/developer/webhooks/:id/deliveries', OWNER],
+    ['POST', '/developer/api-keys', OWNER],
+    ['POST', '/developer/api-keys/:id/rotate', OWNER],
+    ['POST', '/developer/webhooks', OWNER],
+    ['POST', '/developer/webhooks/:id/rotate-secret', OWNER],
+    ['POST', '/developer/webhooks/:id/test', OWNER],
+    ['POST', '/developer/webhook-deliveries/:id/redeliver', OWNER],
+    ['DELETE', '/developer/api-keys/:id', OWNER],
+    ['DELETE', '/developer/webhooks/:id', OWNER],
+    ['PATCH', '/developer/webhooks/:id', OWNER],
+    // inventory: stocktakes, deduction health, transfers (stocktakeRoute / stockTransferRoute)
+    ['GET', '/inventory/stocktakes', invAllow('manageStock')],
+    ['GET', '/inventory/stocktakes/:id', invAllow('manageStock')],
+    ['GET', '/inventory/reports/deduction-health', invAllow('manageStock')],
+    ['POST', '/inventory/stocktakes', ADMIN],
+    ['POST', '/inventory/stocktakes/:id/submit', ADMIN],
+    ['POST', '/inventory/stocktakes/:id/apply', ADMIN],
+    ['POST', '/inventory/reports/deduction-health/retry', ADMIN],
+    ['PUT', '/inventory/stocktakes/:id/counts', ADMIN],
+    ['GET', '/inventory/transfers', ADMIN],
+    ['GET', '/inventory/transfers/:id', ADMIN],
+    ['GET', '/inventory/reports/valuation', ADMIN],
+    ['POST', '/inventory/transfers', ADMIN],
+    ['POST', '/inventory/transfers/:id/send', ADMIN],
+    ['POST', '/inventory/transfers/:id/receive', ADMIN],
+    ['POST', '/inventory/transfers/:id/cancel', ADMIN],
+    // ledger-lite + expenses (adminOnly)
+    ['GET', '/ledger/accounts', ADMIN],
+    ['GET', '/ledger/accounts/:code/ledger', ADMIN],
+    ['GET', '/ledger/trial-balance', ADMIN],
+    ['GET', '/ledger/pnl', ADMIN],
+    ['GET', '/ledger/expenses', ADMIN],
+    ['POST', '/ledger/post-day', ADMIN],
+    ['POST', '/ledger/expenses', ADMIN],
+    ['POST', '/ledger/expenses/:id/void', ADMIN],
+    // payroll: restrictTo('admin') = owner + sub-admin only (managers excluded), `tipManagement` gate
+    ['GET', '/payroll/profiles', ['admin', 'subadmin']],
+    ['GET', '/payroll/runs', ['admin', 'subadmin']],
+    ['GET', '/payroll/runs/:id', ['admin', 'subadmin']],
+    ['GET', '/payroll/runs/:id/export.csv', ['admin', 'subadmin']],
+    ['GET', '/payroll/runs/:id/payslip/:staffId', ['admin', 'subadmin']],
+    ['PUT', '/payroll/profiles/:staffId', ['admin', 'subadmin']],
+    ['PUT', '/payroll/runs/:id/adjustments', ['admin', 'subadmin']],
+    ['POST', '/payroll/runs', ['admin', 'subadmin']],
+    ['POST', '/payroll/runs/:id/finalize', ['admin', 'subadmin']],
+    ['POST', '/payroll/runs/:id/pay', ['admin', 'subadmin']],
+    // reports: GST / Tally / scheduled reports (adminOnly + `revenueAnalytics` gate)
+    ['GET', '/reports/gst/summary', ADMIN],
+    ['GET', '/reports/gst/config', ADMIN],
+    ['GET', '/reports/tally/export', ADMIN],
+    ['GET', '/reports/schedules', ADMIN],
+    ['PUT', '/reports/gst/config', ADMIN],
+    ['POST', '/reports/schedules', ADMIN],
+    ['PATCH', '/reports/schedules/:id', ADMIN],
+    ['DELETE', '/reports/schedules/:id', ADMIN],
+    // supplier invoices (adminOnly + `inventory` gate)
+    ['GET', '/supplier-invoices/reports/outstanding', ADMIN],
+    ['GET', '/supplier-invoices/reports/three-way-match', ADMIN],
+    ['GET', '/supplier-invoices', ADMIN],
+    ['GET', '/supplier-invoices/:id', ADMIN],
+    ['POST', '/supplier-invoices', ADMIN],
+    ['POST', '/supplier-invoices/:id/payments', ADMIN],
+    ['PATCH', '/supplier-invoices/:id', ADMIN],
+    // 2FA: routes are protect-only; setup/enable are refused by the controller for non-eligible roles
+    // (TWO_FA_ROLES = admin, superadmin). /reset is protect-only here: the controller validates `userId` (400)
+    // BEFORE its owner / super-admin check, so an empty body cannot show the denial; see the dedicated test below.
+    ['GET', '/auth/2fa/status', AUTHED],
+    ['POST', '/auth/2fa/setup', ['admin', 'subadmin', ...SA_ANY]],
+    ['POST', '/auth/2fa/enable', ['admin', 'subadmin', ...SA_ANY]],
+    ['POST', '/auth/2fa/disable', AUTHED],
+    ['POST', '/auth/2fa/recovery/regenerate', AUTHED],
+    ['POST', '/auth/2fa/reset', AUTHED],
 ];
 
 // ─── PUBLIC allowlist: routes with NO auth guard, and why ─────────────────
 const QR = 'guest QR / customer-app flow; ownership enforced in the controller via scan token or order/user match';
 const PUBLIC = {
     'GET /areas': 'floor areas shown to diners when picking a table',
+    'GET /followup/consent-text': 'public consent wording for the signup / checkout checkbox; availability (plan, tenant status) is checked in the controller',
     'POST /auth/register': 'account creation',
     'POST /auth/login': 'login',
     'POST /auth/forgot-password': 'password-reset request (no session yet)',
@@ -513,6 +644,8 @@ const PUBLIC = {
     'GET /booking-info/event-types': 'customer booking wizard catalogue',
     'GET /booking-info/addons': 'customer booking wizard catalogue',
     'GET /booking-info/parking': 'customer booking wizard parking rates',
+    'GET /auth/csrf': 'hands a cookie-mode web client its CSRF token before any session exists; only (re)sets the bd_csrf cookie',
+    'POST /auth/2fa/verify': 'completes a 2FA login: the short-lived pending-2FA challenge token + TOTP/recovery code is the credential (rate limited)',
     'GET /categories': 'public menu',
     'GET /categories/:id': 'public menu',
     'GET /combos': 'public menu',
@@ -563,6 +696,7 @@ const PUBLIC = {
     'GET /settings': 'public tenant settings (taxes, hours) for the customer app',
     'GET /tables/scan/:qrToken': 'QR scan — tenant discovery; qrToken is the credential',
     'GET /tables/:id/availability': 'customer reservation availability check',
+    'POST /tables/:id/occupy': 'guest "Continue as Guest" at a scanned table; the signed X-Scan-Token for that table is the credential',
 };
 
 // ─── Route inventory from the real routers ─────────────────────────────────
@@ -572,7 +706,11 @@ function buildInventory() {
     const auth = require(path.join(BACKEND, 'middlewares/authMiddleware'));
     const appSrc = fs.readFileSync(path.join(BACKEND, 'app.js'), 'utf8');
     const mounts = {};
+    const outsideV1 = new Set();
     for (const m of appSrc.matchAll(/v1\.use\('([^']+)',\s*require\('\.\/routes\/(\w+)'\)\)/g)) mounts[m[2]] = m[1];
+    // Routers mounted straight on `app` outside the v1 router (own auth, not JWT): publicApiRoute uses tenant API keys.
+    const OUTSIDE_V1 = { publicApiRoute: 'tenant API keys (ApiKey model), not JWT; covered by publicApi tests' };
+    for (const m of appSrc.matchAll(/\bapp\.use\('\/api\/public\/v1',\s*require\('\.\/routes\/(\w+)'\)\)/g)) if (OUTSIDE_V1[m[1]]) outsideV1.add(m[1]);
     const named = new Map([...AUTH_GUARDS, 'optionalAuth'].map((k) => [auth[k], k]));
     const label = (fn) => named.get(fn)
         || (/roles\.includes\(req\.user\.role\)/.test(String(fn)) ? 'restrictTo'
@@ -582,6 +720,7 @@ function buildInventory() {
     const unmounted = [];
     for (const file of fs.readdirSync(path.join(BACKEND, 'routes')).filter((f) => f.endsWith('.js'))) {
         const name = file.replace(/\.js$/, '');
+        if (outsideV1.has(name)) continue;   // mounted on app (verified above), not part of the JWT role matrix
         if (!mounts[name]) { unmounted.push(name); continue; }
         const router = require(path.join(BACKEND, 'routes', file));
         const inherited = [];
@@ -694,5 +833,22 @@ describe('guard gaps on protect-only routes', () => {
         const cust = await createCustomer('shift');
         const res = await ctx.api.as(cust, A).post('/shifts/clock-in').send({});
         expect([401, 403]).toContain(res.status);
+    });
+});
+
+describe('2FA admin reset: owner / super-admin check sits behind body validation', () => {
+    test.each(['subadmin', 'manager', 'managerNoPerms', 'captain', 'waiter', 'chef'])('POST /auth/2fa/reset with a userId as %s → 403', async (role) => {
+        const res = await client(role).post('/auth/2fa/reset').send({ userId: oid() });
+        expect(res.status).toBe(403);
+    });
+    test('customer is refused with a userId too', async () => {
+        const res = await client('customer').post('/auth/2fa/reset').send({ userId: oid() });
+        expect([401, 403]).toContain(res.status);
+    });
+    test('owner and super admin pass the role check (unknown target → 404, not 403)', async () => {
+        for (const role of ['admin', 'superadmin', 'superadminSupport']) {
+            const res = await client(role).post('/auth/2fa/reset').send({ userId: oid() });
+            expect([401, 403]).not.toContain(res.status);
+        }
     });
 });

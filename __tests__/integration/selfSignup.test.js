@@ -252,6 +252,49 @@ describe('POST /public/register-restaurant → approval → login', () => {
         }
     });
 
+    // Production 2026-11-30: the old line-up (Basic / Standard / Premium)
+    // was stored before isPublic / isActive existed. GET /public/plans
+    // listed it (`$ne: false`) but the signup check required `true`, so
+    // every listed plan answered INVALID_PLAN.
+    test('legacy plan with no isPublic / isActive field: listed AND accepted at signup', async () => {
+        // Also no `trial` object: the old rows carry the trial in trialDays
+        // only, and the list shows them as a 7-day free trial.
+        const slug = `legacy-premium-${uniq()}`;
+        const { insertedId } = await SubscriptionPlan.collection.insertOne({
+            name: 'Legacy Premium', slug, price: 1999,
+            billingCycle: 'monthly', trialDays: 7, sortOrder: 9,
+            features: {}, limits: {}, createdAt: new Date(), updatedAt: new Date(),
+        });
+        try {
+            const raw = await SubscriptionPlan.collection.findOne({ _id: insertedId });
+            expect(raw).not.toHaveProperty('isPublic');
+            expect(raw).not.toHaveProperty('isActive');
+            expect(raw).not.toHaveProperty('trial');
+
+            const { publicPlansCache } = require(path.join(BACKEND, 'utils/publicPlans'));
+            publicPlansCache?.invalidate?.();
+            const list = await ctx.api.anon().get('/public/plans');
+            const listed = list.body.data.find((p) => String(p._id) === String(insertedId));
+            expect(listed).toBeTruthy();
+            expect(listed.trial).toEqual({ enabled: true, durationDays: 7 });
+
+            // Listed as a free trial → signup starts the trial (no payment,
+            // no INVALID_PLAN), for the length the list shows.
+            const body = signupBody({ planId: String(insertedId), billingCycle: 'monthly' });
+            const res = await signup(body);
+            expect(res.body.code).not.toBe('INVALID_PLAN');
+            expect(res.body.code).not.toBe('PAYMENT_REQUIRED');
+            expect(res.status).toBe(202);
+            const r = await Restaurant.findOne({ contactEmail: body.contactEmail }).lean();
+            expect(r.subscription.planSlug).toBe(slug);
+            expect(r.registrationSource).toBe('self_service_trial');
+        } finally {
+            await SubscriptionPlan.collection.deleteOne({ _id: insertedId });
+            const { publicPlansCache } = require(path.join(BACKEND, 'utils/publicPlans'));
+            publicPlansCache?.invalidate?.();
+        }
+    });
+
     test('duplicate email (any existing user) → 409 EMAIL_IN_USE', async () => {
         const body = signupBody();
         expect((await signup(body)).status).toBe(202);

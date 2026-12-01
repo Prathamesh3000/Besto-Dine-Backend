@@ -13,6 +13,7 @@ const { revokeAllSessions } = require('./authController');
 const { tenantFilter, tenantId, pinnedBranchId } = require('../utils/tenantScope');
 const { tenantInsertMany } = require('../utils/tenantSafe');
 const { generateTempPassword, getNextStaffIdForBranch, PASSWORD_REGEX } = require('../utils/staffUtils');
+const { isStrongPassword, STRONG_PASSWORD_MESSAGE } = require('../utils/passwordPolicy');
 const { resolvePermissions } = require('../utils/staffDefaults');
 const { parseCsv } = require('../utils/csvParser');
 const { devError } = require('../utils/AppError');
@@ -1194,75 +1195,96 @@ exports.getStaffPerformance = async (req, res) => {
 // Reset staff member's password.
 // Branch Admins / Managers can reset for their OWN branch only.
 // Tenant-level callers can reset for anyone in the tenant.
+/**
+ * Who may change `staff`'s password from the staff console. Shared by
+ * reset-password (random temp password) and set-password (admin types it).
+ * Returns null when allowed, else { status, body } to send.
+ */
+function passwordTargetGuard(req, staff) {
+  // Self-change goes through /auth/change-password (needs the current
+  // password), which keeps the audit trail clean.
+  if (req.user && String(staff._id) === String(req.user._id || req.user.id)) {
+    return { status: 400, body: { success: false, message: 'Use the change-password screen to change your own password.' } };
+  }
+  // The owner's password recovery goes through the Super Admin / email
+  // reset flows, never the per-tenant staff console.
+  if (staff.isTenantOwner === true) {
+    return { status: 403, body: { success: false, code: 'CANNOT_RESET_OWNER', message: 'The restaurant owner password cannot be changed from this screen.' } };
+  }
+  // Branch isolation: pinned callers (Sub Admin / branch-pinned Manager)
+  // can only touch staff in their own branch.
+  const callerBranch = pinnedBranchId(req);
+  if (callerBranch) {
+    const targetBranch = staff.branch ? String(staff.branch) : null;
+    if (!targetBranch || targetBranch !== String(callerBranch)) {
+      return { status: 403, body: { success: false, code: 'BRANCH_MISMATCH', message: 'You can only change passwords for staff in your own branch.' } };
+    }
+  }
+  // Rank gates: a Manager cannot change an Admin's / Manager's password.
+  return staffRoleGate(req, staff) || adminTargetGate(req, staff) || null;
+}
+
+/** Store a new password and end every old session / login lock. */
+async function applyNewStaffPassword(req, staff, password, mustChange, via) {
+  staff.password = password;            // hashed by pre-save hook
+  staff.mustChangePassword = mustChange;
+  await staff.save();
+  // Kill every existing session so the old password's logins die now.
+  await revokeAllSessions(staff._id);
+  // A fresh password must be usable at once: drop any login lockout
+  // the old (forgotten) password accumulated.
+  await clearLoginLock(req, staff, via);
+  try {
+    require('../services/tenantAuditService').recordTenantAudit(req, {
+      action: 'staff.password_change', entityType: 'staff', entityId: String(staff._id),
+      summary: `Password ${via === 'set-password' ? 'set' : 'reset'} for ${staff.name || staff._id} (${staff.role || ''})`,
+      after: { via, forceChangeAtLogin: mustChange },
+    });
+  } catch { /* audit is best-effort */ }
+}
+
 exports.resetStaffPassword = async (req, res) => {
   try {
-    const { id } = req.params;
-    const tf = tenantFilter(req);
-    const staff = await User.findOne({ _id: id, ...tf });
+    const staff = await User.findOne({ _id: req.params.id, ...tenantFilter(req) });
     if (!staff) return res.status(404).json({ success: false, message: 'Staff member not found' });
 
-    // Self-reset is fine in principle, but the dedicated /auth/me
-    // change-password route is the documented path. Forcing the user
-    // to use that route keeps the audit trail clean and avoids the
-    // surprising "I reset my own password and now I have to look up
-    // the temp value" UX.
-    if (req.user && String(staff._id) === String(req.user._id || req.user.id)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Use the change-password screen to reset your own password.',
-      });
-    }
-
-    // Never let anyone reset the tenant owner from here — the owner's
-    // password recovery goes through the Super Admin / email-reset
-    // flows, not the per-tenant staff console.
-    if (staff.isTenantOwner === true) {
-      return res.status(403).json({
-        success: false,
-        code: 'CANNOT_RESET_OWNER',
-        message: 'The restaurant owner password cannot be reset from this screen.',
-      });
-    }
-
-    // ── Branch isolation — pinned callers (Sub Admin / branch-pinned
-    //    Manager) can only reset passwords for staff who actually
-    //    belong to their own branch. Without this gate, a Branch Admin
-    //    at A could rotate the password of a staff at Branch B and
-    //    silently lock them out.
-    const callerBranch = pinnedBranchId(req);
-    if (callerBranch) {
-      const targetBranch = staff.branch ? String(staff.branch) : null;
-      if (!targetBranch || targetBranch !== String(callerBranch)) {
-        return res.status(403).json({
-          success: false,
-          code: 'BRANCH_MISMATCH',
-          message: 'You can only reset passwords for staff in your own branch.',
-        });
-      }
-    }
-
-    // ── Rank gate — a Manager cannot rotate an Admin's password
-    // (which would functionally lock the Admin out until the temp is
-    // shared). Owner-only, same rule as delete / update / status.
-    const roleGate = staffRoleGate(req, staff);
-    if (roleGate) return res.status(roleGate.status).json(roleGate.body);
-
-    const rankGate = adminTargetGate(req, staff);
-    if (rankGate) return res.status(rankGate.status).json(rankGate.body);
+    const gate = passwordTargetGuard(req, staff);
+    if (gate) return res.status(gate.status).json(gate.body);
 
     const tempPassword = generateTempPassword();
-    staff.password = tempPassword;        // hashed by pre-save hook
-    staff.mustChangePassword = true;
-    await staff.save();
-    // Kill every existing session so the old password's logins die now.
-    await revokeAllSessions(staff._id);
-    // A fresh password must be usable at once — drop any login lockout
-    // the old (forgotten) password accumulated.
-    await clearLoginLock(req, staff, 'reset-password');
+    await applyNewStaffPassword(req, staff, tempPassword, true, 'reset-password');
 
     res.status(200).json({ success: true, tempPassword });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to reset password' });
+  }
+};
+
+/**
+ * PUT /api/staff/:id/password — the admin types the new password.
+ * Body: { newPassword, mustChangePassword? (default false) }.
+ * Same guards as reset-password; the password must meet the platform
+ * policy (8+ chars, upper, lower, digit, special). The password is never
+ * echoed back.
+ */
+exports.setStaffPassword = async (req, res) => {
+  try {
+    const { newPassword, mustChangePassword } = req.body || {};
+    if (!isStrongPassword(newPassword)) {
+      return res.status(400).json({ success: false, code: 'WEAK_PASSWORD', field: 'newPassword', message: STRONG_PASSWORD_MESSAGE });
+    }
+
+    const staff = await User.findOne({ _id: req.params.id, ...tenantFilter(req) });
+    if (!staff) return res.status(404).json({ success: false, message: 'Staff member not found' });
+
+    const gate = passwordTargetGuard(req, staff);
+    if (gate) return res.status(gate.status).json(gate.body);
+
+    await applyNewStaffPassword(req, staff, newPassword, mustChangePassword === true, 'set-password');
+
+    res.status(200).json({ success: true, message: `Password updated for ${staff.name || 'staff member'}` });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Failed to update password' });
   }
 };
 
