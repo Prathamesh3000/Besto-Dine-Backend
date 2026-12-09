@@ -41,7 +41,7 @@ const NO_PLUGIN = {
 };
 // Platform-global: no tenant data.
 const GLOBAL_MODELS = [
-    'AuditLog', 'BlogPost', 'JobLock', 'Lead', 'LoginAttempt', 'MarketingSetting', 'Otp', 'OtpSendCounter', 'PlatformSuppression',
+    'AuditLog', 'BlogPost', 'JobLock', 'Lead', 'LoginAttempt', 'MarketingSetting', 'Otp', 'OtpSendCounter', 'PlatformRazorpay', 'PlatformSuppression',
     'RefreshSession', 'Restaurant', 'SubscriptionPlan',
 ];
 
@@ -164,7 +164,7 @@ describe('static tenant-scope audit', () => {
         'controllers/publicController.js', 'controllers/publicLandingController.js', 'controllers/staffController.js',
         'controllers/superadmin/billing.js', 'controllers/superadmin/leads.js', 'controllers/superadmin/marketing.js',
         'controllers/tableController.js', 'controllers/telemetryController.js', 'controllers/twoFactorController.js',
-        'controllers/walletController.js', 'services/followupCustomerView.js', 'services/followupWorker.js', 'services/incentiveService.js', 'services/inventoryDeductionService.js',
+        'controllers/walletController.js', 'services/followupAutomation.js', 'services/followupCustomerView.js', 'services/followupWorker.js', 'services/incentiveService.js', 'services/platformRazorpay.js', 'services/inventoryDeductionService.js',
         'services/notificationService.js', 'services/orderHoldService.js', 'services/reportScheduleService.js',
         'utils/ledgerPostJob.js', 'utils/publicPlans.js', 'utils/socket.js',
         // reviewed 2026-11 (skipScope fixes): global payment-id / key-prefix / webhook lookups
@@ -212,7 +212,7 @@ describe('static tenant-scope audit', () => {
             .map(rel)
             .filter((f) => !['utils/tenantSafe.js', 'utils/tenantScopePlugin.js'].includes(f));
         expect(users.sort()).toEqual([
-            'controllers/tableController.js', 'services/followupWorker.js', 'services/incentiveService.js', 'utils/scheduler.js',
+            'controllers/tableController.js', 'services/followupAutomation.js', 'services/followupWorker.js', 'services/incentiveService.js', 'utils/scheduler.js',
             'utils/socket.js', 'utils/webhookService.js',
         ]);
     });

@@ -130,6 +130,9 @@ async function freeTableOrUnmergeGroup(tableId, tenantFilterObj = {}, opts = {})
                 status: 'free',
                 mergedWith: [],
                 activeOrder: null,
+                // The service requests behind these alerts are completed below, so drop the alerts too:
+                // otherwise the grid keeps a free table yellow ("Alert") and it reads as occupied.
+                alerts: [],
                 // Wipe the diner snapshot so the next guest who scans
                 // this table doesn't see / leak the previous diner's name
                 // in the admin drawer.

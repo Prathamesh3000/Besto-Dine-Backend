@@ -13,8 +13,9 @@
  *   }
  *
  * Chosen by FollowupConfig.mode: 'whatsapp_link' (default) has NO provider (the owner taps a wa.me link,
- * the platform sends nothing); 'mock' is the in-process provider (no network). 'whatsapp' and 'sms' are
- * placeholders that fail permanently with NOT_INTEGRATED (rule 12).
+ * the platform sends nothing); 'mock' is the in-process provider (no network); 'whatsapp' sends through the
+ * restaurant's own WhatsApp Business Cloud API (utils/messaging/whatsapp.js). 'sms' is a placeholder that
+ * fails permanently with NOT_INTEGRATED (rule 12).
  */
 const mock = require('./mock');
 const whatsapp = require('./whatsapp');
@@ -24,7 +25,7 @@ const PROVIDERS = Object.freeze({ mock, whatsapp, sms });
 /** Outbox channels that are sent by the worker (everything except the wa.me link). */
 const PROVIDER_CHANNELS = Object.freeze(Object.keys(PROVIDERS));
 /** FollowupConfig.mode values the owner may choose. */
-const MODES = Object.freeze(['whatsapp_link', 'mock']);
+const MODES = Object.freeze(['whatsapp_link', 'mock', 'whatsapp']);
 
 const isProviderChannel = (channel) => PROVIDER_CHANNELS.includes(channel);
 

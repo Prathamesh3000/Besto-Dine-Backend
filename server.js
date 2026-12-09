@@ -272,6 +272,8 @@ require('./utils/webhookService').startScheduledWebhookDelivery();
 
 // ─── Customer Follow-up outbox worker (mock provider) — FOLLOWUP_OUTBOX_DISABLED=true to opt out ───
 require('./services/followupWorker').startFollowupOutboxJob();
+// ─── Customer Follow-up automation evaluator (15 min) — FOLLOWUP_AUTOMATION_DISABLED=true to opt out ───
+require('./services/followupAutomation').startFollowupAutomationJob();
 
 // ─── Start Server ────────────────────────────────────────────────────────────
 server.listen(port, () => {

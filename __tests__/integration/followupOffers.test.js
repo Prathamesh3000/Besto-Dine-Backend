@@ -343,14 +343,16 @@ describe('tenant isolation and access', () => {
 
 describe('templates', () => {
     const good = 'Hi {name}, enjoy {offer} at {restaurant}! Code {code}, till {valid_till}. Reply STOP to opt out.';
-    test('GET lists both keys with defaults and the allowed placeholders', async () => {
+    test('GET lists the offer and reminder keys first, then the five automation keys, with defaults and the allowed placeholders', async () => {
         const T = await seedTenant({ label: 'foT1' }); await enable(T);
         const res = await api(T.users.admin).get('/followup/templates');
         expect(res.status).toBe(200);
-        expect(res.body.templates).toEqual([
-            { key: 'offer', channel: 'whatsapp', body: DEFAULT_TEMPLATES.offer, isDefault: true, placeholders: ALLOWED_PLACEHOLDERS },
-            { key: 'reminder', channel: 'whatsapp', body: DEFAULT_TEMPLATES.reminder, isDefault: true, placeholders: ALLOWED_PLACEHOLDERS },
+        expect(res.body.templates.map((t) => t.key)).toEqual(['offer', 'reminder', 'automation_birthday', 'automation_anniversary', 'automation_inactive', 'automation_code_expiry', 'automation_first_visit']);
+        expect(res.body.templates.slice(0, 2)).toEqual([
+            { key: 'offer', channel: 'whatsapp', body: DEFAULT_TEMPLATES.offer, isDefault: true, placeholders: ALLOWED_PLACEHOLDERS, meta: { metaName: 'bd_offer_v1', language: 'en', metaStatus: 'none', metaReason: '' } },
+            { key: 'reminder', channel: 'whatsapp', body: DEFAULT_TEMPLATES.reminder, isDefault: true, placeholders: ALLOWED_PLACEHOLDERS, meta: { metaName: 'bd_reminder_v1', language: 'en', metaStatus: 'none', metaReason: '' } },
         ]);
+        expect(res.body.templates.slice(2).every((t) => t.isDefault && t.body === DEFAULT_TEMPLATES[t.key])).toBe(true);
     });
 
     test('PUT saves (upsert twice = one row), GET shows it, DELETE resets, audit has the key only', async () => {

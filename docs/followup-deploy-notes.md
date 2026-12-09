@@ -34,3 +34,10 @@
 
 No real WhatsApp, SMS or DLT provider is connected. With `messagesPerMonth` 0 only wa.me links and mock
 mode work; the Premium quota of 1,000 is plan config only until a provider exists.
+
+## WhatsApp credentials key (Slice 4)
+
+- `FOLLOWUP_CREDENTIALS_KEY` encrypts each restaurant's WhatsApp access token and app secret at rest. Generate it once (`openssl rand -hex 32`), store it with the other production secrets. Production without it refuses to store WhatsApp credentials (503 `FOLLOWUP_NOT_CONFIGURED`). Changing it makes stored credentials unreadable: owners must reconnect.
+- `FOLLOWUP_PUBLIC_API_URL` (optional): the public https base of this API, used to show owners the webhook URL to paste into Meta. Falls back to `BACKEND_URL`, then to the request host.
+- `FOLLOWUP_WHATSAPP_API_BASE` (optional, default `https://graph.facebook.com/v21.0`): only change for tests.
+- `FOLLOWUP_AUTOMATION_DISABLED` / `FOLLOWUP_OUTBOX_DISABLED`: set to `true` on instances that must not run the background jobs.

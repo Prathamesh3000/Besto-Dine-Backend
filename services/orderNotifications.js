@@ -381,7 +381,7 @@ async function emitStatusUpdateEvents({ io, status, order, settings }) {
 
 // requestCounterPayment: admin + captain role notifications and the
 // table's own waiter, plus the live dashboard events.
-async function notifyCounterPaymentRequested(req, { order, payableTotal, tableLabel, tableAreaName, responsibleWaiterId }) {
+async function notifyCounterPaymentRequested(req, { order, payableTotal, tableLabel, tableAreaName, responsibleWaiterId, upi }) {
   try {
     const tenant = tenantId(req);
     const orderBranch = order.branch || null;
@@ -392,6 +392,7 @@ async function notifyCounterPaymentRequested(req, { order, payableTotal, tableLa
       amount: payableTotal,
       table: tableLabel,
       tableId: order.table ? order.table.toString() : null,
+      method: upi ? 'upi' : 'cash',
     };
     await notify({
       restaurant: tenant,
@@ -400,12 +401,12 @@ async function notifyCounterPaymentRequested(req, { order, payableTotal, tableLa
       event: EVENTS.COUNTER_PAYMENT_REQUESTED,
       payload,
       notification: {
-        title: 'Counter Payment Requested',
-        description: `${tableLabel} wants to settle the bill — ₹${payableTotal} cash`,
+        title: upi ? 'UPI Payment to Check' : 'Counter Payment Requested',
+        description: upi ? `${tableLabel} says they paid ₹${payableTotal} by UPI. Check your UPI app before marking it paid` : `${tableLabel} wants to settle the bill — ₹${payableTotal} cash`,
         category: 'Payment',
         recipientRole: 'admin',
         priority: 'high',
-        meta: { orderId: order.orderId, amount: payableTotal, table: order.table?.toString() || null },
+        meta: { orderId: order.orderId, amount: payableTotal, table: order.table?.toString() || null, method: upi ? 'upi' : 'cash' },
       },
     });
     // Captains own bill settlement on the floor — role broadcast
@@ -417,6 +418,7 @@ async function notifyCounterPaymentRequested(req, { order, payableTotal, tableLa
       amount: payableTotal,
       table: tableLabel.replace(/^Table\s+/i, ''),
       area: tableAreaName,
+      method: upi ? 'upi' : 'cash',
     };
     await notify({
       restaurant: tenant,
@@ -425,8 +427,8 @@ async function notifyCounterPaymentRequested(req, { order, payableTotal, tableLa
       event: EVENTS.COUNTER_PAYMENT_REQUESTED,
       payload,
       notification: {
-        title: 'Counter Payment Requested',
-        description: `${tableLabel} — please collect ₹${payableTotal} cash`,
+        title: upi ? 'UPI Payment to Check' : 'Counter Payment Requested',
+        description: upi ? `${tableLabel} says they paid ₹${payableTotal} by UPI. Check the money arrived` : `${tableLabel} — please collect ₹${payableTotal} cash`,
         category: 'Payment',
         recipientRole: 'captain',
         priority: 'high',

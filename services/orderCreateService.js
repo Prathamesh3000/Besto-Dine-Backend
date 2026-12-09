@@ -1336,6 +1336,8 @@ function resolveOperationsGate(req, { type, isKioskOrder, authoritativeTip, prep
     || (req.body.paymentMethod === 'wallet' ? 'wallet' : req.body.paymentMethod === 'cash' ? 'counterCash' : undefined);
   if (intent === 'counterCash' && methods.counterCash) return payFirst(holdUntilPaid ? 'counterCash' : null);
   if (intent === 'wallet' && methods.wallet) return payFirst(holdUntilPaid ? 'wallet' : null);
+  // UPI to the restaurant's own UPI ID: held like a counter payment until staff see the money.
+  if (intent === 'upi' && methods.online) return payFirst(holdUntilPaid ? 'counterCash' : null);
 
   throw httpError(402, {
     success: false,
@@ -1346,7 +1348,7 @@ function resolveOperationsGate(req, { type, isKioskOrder, authoritativeTip, prep
 }
 
 /** Turn freshly built order docs into held ('awaiting-payment') docs. */
-function holdOrderDocs(docs, { hold, ops }) {
+function holdOrderDocs(docs, { hold, ops, upi = false }) {
   const expiresAt = new Date(Date.now() + (ops.payment.holdExpiryMinutes || 20) * 60 * 1000);
   for (const doc of docs) {
     if (!doc) continue;
@@ -1354,7 +1356,10 @@ function holdOrderDocs(docs, { hold, ops }) {
     doc.status = 'awaiting-payment';
     doc.holdReason = hold;
     doc.holdExpiresAt = expiresAt;
-    if (hold === 'counterCash') {
+    if (hold === 'counterCash' && upi) {
+      // Not alerted yet: staff hear about it when the customer taps "I have paid".
+      doc.paymentMethod = 'upi';
+    } else if (hold === 'counterCash') {
       doc.paymentMethod = 'cash';
       // Drives the admin "counter payment requested / Mark Paid" alert.
       doc.counterPaymentRequestedAt = new Date();
@@ -1530,7 +1535,7 @@ async function createOrder(req) {
   const kotSentBy = req.user?._id || null;
   stampFirstRound(primaryDocData, { ticketNo: kotTicketNo, sentBy: kotSentBy });
   if (counterDocData) stampFirstRound(counterDocData, { ticketNo: kotTicketNo, sentBy: kotSentBy });
-  if (hold) holdOrderDocs([primaryDocData, counterDocData], { hold, ops });
+  if (hold) holdOrderDocs([primaryDocData, counterDocData], { hold, ops, upi: req.body.paymentIntent === 'upi' });
   const held = !!hold;
 
   const prepaidClaim = await claimPrepaidCheckout(req, prepaid, primaryDocData);
@@ -1590,7 +1595,7 @@ async function createOrder(req) {
     savedOrder, counterSideOrder, settings, hasKitchenWork, type, validTableId,
     resolvedTableId, resolvedAreaId, resolvedTableName, authoritativeTotal,
   });
-  if (held && hold === 'counterCash') {
+  if (held && hold === 'counterCash' && req.body.paymentIntent !== 'upi') {
     postResponseTasks.push(['counter payment alert', async () => {
       const { notifyCounterPaymentRequested } = require('./orderNotifications');
       await notifyCounterPaymentRequested(req, {

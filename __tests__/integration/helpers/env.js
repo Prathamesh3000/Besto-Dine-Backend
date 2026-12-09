@@ -55,6 +55,11 @@ process.env.RAZORPAY_KEY_SECRET = 'integration_dummy_razorpay_secret';
 process.env.RAZORPAY_WEBHOOK_SECRET = 'integration_dummy_webhook_secret';
 process.env.ALLOWED_ORIGINS = 'http://localhost:5173';
 process.env.FRONTEND_URL = 'http://localhost:5173';
+// WhatsApp Graph API: never the real one. Suites that send start helpers/fakeGraph.js on this port.
+process.env.FOLLOWUP_WHATSAPP_API_BASE = 'http://127.0.0.1:47831/v21.0';
+process.env.FOLLOWUP_CREDENTIALS_KEY = '';
+process.env.FOLLOWUP_PUBLIC_API_URL = '';
+process.env.BACKEND_URL = '';
 
 /** Throws unless MONGO_URL is the in-memory server. Call before connecting. */
 global.assertInMemoryMongo = function assertInMemoryMongo(uri = process.env.MONGO_URL) {

@@ -145,6 +145,8 @@ function createApp({ isShuttingDown = () => false } = {}) {
     // parser ahead of express.json() for just the webhook path so the handler
     // can verify the HMAC and then parse the payload itself.
     app.use('/api/v1/razorpay/webhook', express.raw({ type: 'application/json', limit: '2mb' }));
+    // Same for a restaurant's WhatsApp webhook (X-Hub-Signature-256 is over the exact bytes). Any content type.
+    app.use('/api/v1/webhooks/whatsapp', express.raw({ type: () => true, limit: '1mb' }));
     app.use(express.json({ limit: '2mb' }));
     app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
@@ -302,6 +304,7 @@ function createApp({ isShuttingDown = () => false } = {}) {
     // unless USE_COOKIE_AUTH is on; Authorization-header requests are exempt).
     v1.use(require('./utils/cookieAuth').csrfGuard(isOriginAllowed));
     v1.use(optionalAuth);
+    v1.use(require('./services/platformRazorpay').refreshMiddleware); // subscription billing keys (cached 30s)
     v1.use(attachTenant);
     v1.use(require('./middlewares/tableSessionGuard'));   // revoked table scan sessions -> 401 TABLE_SESSION_ENDED
     // CRIT-05 — enforce mustChangePassword server-side. Runs after
@@ -346,6 +349,9 @@ function createApp({ isShuttingDown = () => false } = {}) {
     v1.use('/followup', require('./routes/followupMyOffersRoute')); // customer 'my offers' (slice 3)
     v1.use('/followup', require('./routes/followupOffersRoute'));   // offers, templates, config (slice 1b)
     v1.use('/followup', require('./routes/followupSendRoute'));     // send, remind, outbox, usage (slice 1b)
+    v1.use('/followup', require('./routes/followupWhatsappRoute')); // own WhatsApp connection + template registration (slice 4)
+    v1.use('/webhooks/whatsapp', require('./routes/followupWhatsappWebhookRoute')); // public, signed (slice 4)
+    v1.use('/followup', require('./routes/followupAutomationRoute')); // automations (slice 4)
     v1.use('/followup', require('./routes/followupRedeemRoute'));   // voucher lookup, redeem, redemption list (slice 1c)
     v1.use('/invoices', require('./routes/invoiceRoute'));
     v1.use('/analytics', require('./routes/analyticsRoute'));

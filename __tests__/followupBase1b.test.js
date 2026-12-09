@@ -70,9 +70,10 @@ describe('voucher codes', () => {
 
 describe('message templates', () => {
     test('the built-in templates are valid, use only allowed placeholders, include {code} and a STOP line', () => {
-        for (const body of Object.values(T.DEFAULT_TEMPLATES)) {
-            expect(T.validateTemplateBody(body)).toBe('');
-            expect(body).toMatch(/\{code\}/);
+        for (const [key, body] of Object.entries(T.DEFAULT_TEMPLATES)) {
+            expect(T.validateTemplateBody(body, key)).toBe('');
+            // the first-visit thank-you carries no offer, so it is the one template without {code}
+            if (!T.NO_CODE_KEYS.includes(key)) expect(body).toMatch(/\{code\}/);
             expect(body).toMatch(/STOP/);
         }
     });

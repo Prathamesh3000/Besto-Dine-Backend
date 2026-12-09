@@ -30,6 +30,7 @@
 const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Razorpay = require('razorpay');
+const platformRazorpay = require('../services/platformRazorpay');
 const Restaurant = require('../models/restaurant');
 const SubscriptionPlan = require('../models/subscriptionPlan');
 const User = require('../models/user');
@@ -821,7 +822,8 @@ exports.verifyUpgradePayment = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Payment details are required' });
         }
 
-        if (!process.env.RAZORPAY_KEY_SECRET) {
+        const billingKeys = platformRazorpay.credentials();
+        if (!billingKeys.keySecret) {
             return res.status(503).json({
                 success: false,
                 code: 'BILLING_NOT_CONFIGURED',
@@ -831,7 +833,7 @@ exports.verifyUpgradePayment = async (req, res) => {
 
         // 1. Signature check — same algorithm as /razorpay/verify-payment.
         const expected = crypto
-            .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+            .createHmac('sha256', billingKeys.keySecret)
             .update(`${razorpay_order_id}|${razorpay_payment_id}`)
             .digest('hex');
         if (!safeEqual(expected, razorpay_signature)) {
@@ -845,8 +847,8 @@ exports.verifyUpgradePayment = async (req, res) => {
 
         // 2. Fetch the payment so we can read its notes server-side.
         const client = new Razorpay({
-            key_id: process.env.RAZORPAY_KEY_ID,
-            key_secret: process.env.RAZORPAY_KEY_SECRET,
+            key_id: billingKeys.keyId,
+            key_secret: billingKeys.keySecret,
         });
         let payment;
         try {

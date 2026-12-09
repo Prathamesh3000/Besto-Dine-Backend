@@ -220,7 +220,7 @@ describe('tenants', () => {
 });
 
 describe('request validation', () => {
-    test('only whatsapp_link and mock are channels; whatsapp and sms are not integrated', async () => {
+    test('only whatsapp_link and mock are accepted body channels (the queued channel follows the mode; whatsapp is chosen via config, not here)', async () => {
         const offer = await kit.makeOffer(A);
         const c = await kit.grantCustomer(A);
         for (const channel of ['whatsapp', 'sms', '', undefined, 5]) {
@@ -319,7 +319,7 @@ describe('outbox log, audit and privacy', () => {
         const list = await api(T.users.admin).get('/followup/outbox');
         expect(list.status).toBe(200);
         expect(list.body).toMatchObject({ success: true, total: 4, page: 1, limit: 25 });
-        expect(Object.keys(list.body.items[0]).sort()).toEqual(['attempts', 'channel', 'costUnits', 'createdAt', 'id', 'key', 'kind', 'lastError', 'name', 'nextAttemptAt', 'offerId', 'offerTitle', 'openedAt', 'phone', 'reminderNumber', 'sentAt', 'skipReason', 'status'].sort());
+        expect(Object.keys(list.body.items[0]).sort()).toEqual(['attempts', 'automationType', 'channel', 'costUnits', 'createdAt', 'id', 'key', 'kind', 'lastError', 'name', 'nextAttemptAt', 'offerId', 'offerTitle', 'openedAt', 'phone', 'providerStatusAt', 'reminderNumber', 'sentAt', 'skipReason', 'status'].sort());
         expect(list.body.items[0]).toMatchObject({ offerTitle: 'Second', status: 'ready', kind: 'send', reminderNumber: 0, channel: 'whatsapp_link', openedAt: null, sentAt: null });
         expect(list.body.items[0].phone).toMatch(/^\+91 \*{6}\d{4}$/);
         const dates = list.body.items.map((i) => new Date(i.createdAt).getTime());

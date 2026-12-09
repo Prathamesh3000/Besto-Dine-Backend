@@ -6,20 +6,22 @@ const mongoose = require('mongoose');
 //   dedupeKey = `offer:{offerId}:{phoneHash}:{reminderNumber}`, unique per restaurant, so a customer
 //   gets at most one row per (offer, reminder number) even under parallel requests.
 // Channels: 'whatsapp_link' (owner taps a wa.me link; the platform sends nothing) and 'mock' (in-process
-// provider, worker-sent, no network). 'whatsapp' and 'sms' are placeholders and are NOT integrated.
+// provider, worker-sent, no network). 'whatsapp' is the restaurant's own WhatsApp Business Cloud API (statuses come from Meta's webhook); 'sms' is a placeholder.
 const messageOutboxSchema = new mongoose.Schema({
     restaurant: { type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant', required: true, index: true },
-    offer:      { type: mongoose.Schema.Types.ObjectId, ref: 'FollowupOffer', required: true },
-    voucher:    { type: mongoose.Schema.Types.ObjectId, ref: 'FollowupVoucher', required: true },
+    // Automation rows (kind 'automation') may carry no offer / voucher: the first_visit thank-you has none.
+    offer:      { type: mongoose.Schema.Types.ObjectId, ref: 'FollowupOffer', default: null, required: function () { return this.kind !== 'automation'; } },
+    voucher:    { type: mongoose.Schema.Types.ObjectId, ref: 'FollowupVoucher', default: null, required: function () { return this.kind !== 'automation'; } },
     contact:    { type: mongoose.Schema.Types.ObjectId, ref: 'FollowupContact', required: true },
     phoneHash:  { type: String, required: true },
     phoneMasked:{ type: String, required: true },
     channel:    { type: String, enum: ['whatsapp_link', 'mock', 'whatsapp', 'sms'], default: 'whatsapp_link' },
-    kind:       { type: String, enum: ['send', 'reminder'], default: 'send' },
+    kind:       { type: String, enum: ['send', 'reminder', 'automation'], default: 'send' },
+    automationType: { type: String, enum: ['birthday', 'anniversary', 'inactive', 'code_expiry', 'first_visit', null], default: null },
     reminderNumber: { type: Number, default: 0, min: 0, max: 2 },
-    templateKey:{ type: String, enum: ['offer', 'reminder'], default: 'offer' },
+    templateKey:{ type: String, enum: ['offer', 'reminder', 'automation_birthday', 'automation_anniversary', 'automation_inactive', 'automation_code_expiry', 'automation_first_visit'], default: 'offer' },
     dedupeKey:  { type: String, required: true },
-    status:     { type: String, enum: ['pending', 'claimed', 'ready', 'opened', 'sent', 'delivered', 'cancelled', 'skipped', 'failed'], default: 'ready' },
+    status:     { type: String, enum: ['pending', 'claimed', 'ready', 'opened', 'sent', 'delivered', 'read', 'cancelled', 'skipped', 'failed'], default: 'ready' },
     // Provider (mock) channel only, written by services/followupWorker.js: lease + retry bookkeeping.
     attempts:   { type: Number, default: 0, min: 0 },
     nextAttemptAt: { type: Date, default: null },
@@ -30,6 +32,7 @@ const messageOutboxSchema = new mongoose.Schema({
     skipReason: { type: String, default: '' },
     openedAt:   { type: Date, default: null },
     sentAt:     { type: Date, default: null },
+    providerStatusAt: { type: Date, default: null },    // last status change reported by the provider's webhook
     createdBy:  { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     openedBy:   { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });

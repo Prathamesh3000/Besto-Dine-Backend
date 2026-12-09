@@ -5,7 +5,7 @@ const mongoose = require('mongoose');
 const followupConfigSchema = new mongoose.Schema({
     restaurant: { type: mongoose.Schema.Types.ObjectId, ref: 'Restaurant', required: true },
     key:        { type: String, enum: ['main'], default: 'main' },     // singleton per restaurant: unique {restaurant, key}
-    mode:       { type: String, enum: ['whatsapp_link', 'mock'], default: 'whatsapp_link' },
+    mode:       { type: String, enum: ['whatsapp_link', 'mock', 'whatsapp'], default: 'whatsapp_link' },
     quietStart: { type: String, default: '09:00', match: /^([01]\d|2[0-3]):[0-5]\d$/ },   // first minute messages may go out
     quietEnd:   { type: String, default: '21:00', match: /^([01]\d|2[0-3]):[0-5]\d$/ },   // messages stop at this time
     dailyCap:   { type: Number, default: 200, min: 1, max: 5000 },

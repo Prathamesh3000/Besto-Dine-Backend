@@ -434,6 +434,12 @@ router.patch('/platform-staff/:id',               superAdminFull, validate([staf
 router.post('/platform-staff/:id/reset-password', superAdminFull, validate([staffId]), platformStaff.resetStaffPassword);
 router.get('/platform-staff/:id/activity',        superAdminFull, validate([staffId]), platformStaff.staffActivity);
 
+// ═══════════════ RAZORPAY (subscription payments) ═══════════════════════
+// Owner-level super admin only: these keys decide where subscription money goes.
+router.get('/settings/razorpay',    superAdminFull, ctrl.getRazorpaySettings);
+router.put('/settings/razorpay',    superAdminFull, ctrl.saveRazorpaySettings);
+router.delete('/settings/razorpay', superAdminFull, ctrl.removeRazorpaySettings);
+
 // Super admin accounts are created exclusively via the seed script at
 // Backend/Seed/seedSuperAdmin.js — there is NO API surface to create or
 // list them. Keeping the accounts out of the UI prevents a compromised

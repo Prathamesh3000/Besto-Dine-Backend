@@ -11,10 +11,11 @@ const asyncHandler = require('../utils/asyncHandler');
 const { tenantId } = require('../utils/tenantScope');
 const { isPlainId, toIdString } = require('../utils/tenantRefs');
 const { safeTz, businessDateOf } = require('../utils/businessDate');
-const { validateTemplateBody, renderTemplate, formatYmd } = require('../utils/followupTemplates');
+const { validateTemplateBody, renderTemplate, formatYmd, DEFAULT_TEMPLATES } = require('../utils/followupTemplates');
 const { sendWindowStatus, resolveConfig } = require('../utils/followupWindow');
 const S = require('../services/followupSettings');
 const quota = require('../services/followupQuota');
+const whatsappSvc = require('../services/followupWhatsapp');
 const { recordTenantAudit } = require('../services/tenantAuditService');
 
 const fail = (res, status, code, message) => res.status(status).json({ success: false, code, message });
@@ -165,11 +166,19 @@ exports.saveTemplate = h(async (req, res) => {
     const key = keyOk(req, res);
     if (!key) return;
     const body = isObj(req.body) ? req.body.body : undefined;
-    const problem = validateTemplateBody(body);
+    const problem = validateTemplateBody(body, key);
     if (problem) return fail(res, 400, 'TEMPLATE_INVALID', problem);
+    // editing the text of a template that was submitted to WhatsApp unregisters it: it must be submitted again
+    // (under a new name: Meta never lets an approved name be re-used with other text)
+    const prior = await MessageTemplate.findOne({ restaurant: tenantId(req), key: key, channel: 'whatsapp', language: 'en' }).lean();
+    const registered = !!prior && prior.metaStatus !== 'none' && prior.body !== body.trim();
     const row = await MessageTemplate.findOneAndUpdate(
         { restaurant: tenantId(req), key: key, channel: 'whatsapp', language: 'en' },
-        { $set: { body: body.trim(), updatedBy: req.user._id }, $setOnInsert: { category: 'marketing' } },
+        {
+            $set: { body: body.trim(), updatedBy: req.user._id, ...(registered ? { metaStatus: 'none', metaId: '', metaReason: '', metaName: '' } : {}) },
+            ...(registered ? { $inc: { metaVersion: 1 } } : {}),
+            $setOnInsert: { category: 'marketing' },
+        },
         { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
     ).lean();
     await recordTenantAudit(req, {
@@ -182,20 +191,30 @@ exports.saveTemplate = h(async (req, res) => {
 exports.resetTemplate = h(async (req, res) => {
     const key = keyOk(req, res);
     if (!key) return;
-    await MessageTemplate.deleteOne({ restaurant: tenantId(req), key: key, channel: 'whatsapp', language: 'en' });
+    // a template that was ever submitted keeps its row (its Meta version counter) so a later submit uses a fresh name
+    const prior = await MessageTemplate.findOne({ restaurant: tenantId(req), key: key, channel: 'whatsapp', language: 'en' }).lean();
+    if (prior && (prior.metaStatus !== 'none' || prior.metaName)) {
+        await MessageTemplate.updateOne(
+            { restaurant: tenantId(req), _id: prior._id },
+            { $set: { body: DEFAULT_TEMPLATES[key], metaStatus: 'none', metaId: '', metaReason: '', metaName: '' }, $inc: { metaVersion: 1 } },
+        );
+    } else {
+        await MessageTemplate.deleteOne({ restaurant: tenantId(req), key: key, channel: 'whatsapp', language: 'en' });
+    }
     await recordTenantAudit(req, {
         action: 'followup.template_changed', entityType: 'followup_template', entityId: key, summary: `Reset the "${key}" message template to the default`,
     });
-    res.status(200).json({ success: true, template: S.templateJson(key, null) });
+    const kept = await MessageTemplate.findOne({ restaurant: tenantId(req), key: key, channel: 'whatsapp', language: 'en' }).lean();
+    res.status(200).json({ success: true, template: S.templateJson(key, kept) });
 }, 'Failed to reset template');
 
 // @route POST /api/v1/followup/templates/preview
 exports.previewTemplate = h(async (req, res) => {
     const b = isObj(req.body) ? req.body : {};
-    if (typeof b.key !== 'string' || !S.TEMPLATE_KEYS.includes(b.key)) return fail(res, 400, 'INVALID_KEY', 'key must be offer or reminder');
+    if (typeof b.key !== 'string' || !S.TEMPLATE_KEYS.includes(b.key)) return fail(res, 400, 'INVALID_KEY', 'key must be one of: ' + S.TEMPLATE_KEYS.join(', '));
     let body;
     if (b.body !== undefined) {
-        const problem = validateTemplateBody(b.body);
+        const problem = validateTemplateBody(b.body, b.key);
         if (problem) return fail(res, 400, 'TEMPLATE_INVALID', problem);
         body = b.body;
     } else {
@@ -209,7 +228,7 @@ exports.previewTemplate = h(async (req, res) => {
         if (!offer) return NOT_FOUND(res);
         offerTitle = offer.title; validTill = offer.validTo;
     }
-    const text = renderTemplate(body, { name: 'Asha', offer: offerTitle, code: 'ABCD-2345', valid_till: formatYmd(validTill), restaurant: req.restaurant.name });
+    const text = renderTemplate(body, { name: 'Asha', offer: offerTitle, code: 'ABCD-2345', valid_till: formatYmd(validTill), restaurant: req.restaurant.name, review_link: 'https://example.com/review' });
     res.status(200).json({ success: true, text });
 }, 'Failed to preview template');
 
@@ -234,6 +253,10 @@ exports.getConfig = h(async (req, res) => {
 exports.updateConfig = h(async (req, res) => {
     const current = await S.getConfig(tenantId(req));
     const clean = S.parseConfigInput(req.body, current);
+    if (clean.mode === 'whatsapp') {
+        const ready = await whatsappSvc.readiness(tenantId(req));
+        if (!ready.ready) return res.status(409).json({ success: false, code: 'WHATSAPP_NOT_READY', message: 'WhatsApp is not ready for sending yet', missing: ready.missing });
+    }
     const row = await FollowupConfig.findOneAndUpdate(
         { restaurant: tenantId(req), key: 'main' },
         { $set: { ...clean, updatedBy: req.user._id }, ...(clean.mode ? {} : { $setOnInsert: { mode: 'whatsapp_link' } }) },

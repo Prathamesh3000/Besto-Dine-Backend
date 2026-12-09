@@ -1,6 +1,6 @@
 /**
  * Customer Follow-up slice 2 (no database): the messaging provider layer. The mock provider's rules, the
- * NOT_INTEGRATED placeholders, the registry, and the retry backoff table.
+ * sms NOT_INTEGRATED placeholder, the whatsapp provider's no-connection answer, the registry, and the retry backoff table.
  */
 const path = require('path');
 
@@ -70,14 +70,20 @@ describe('mock provider', () => {
     });
 });
 
-describe('real providers are not integrated, and the registry', () => {
-    test('whatsapp and sms always fail permanently with NOT_INTEGRATED and never throw', async () => {
-        for (const name of ['whatsapp', 'sms']) {
-            const p = messaging.getProvider(name);
-            expect(await p.send({ to: '+919876543210', channel: name })).toMatchObject({ ok: false, retryable: false, errorCode: 'NOT_INTEGRATED' });
-            expect(p.verifyInbound({ phone: '9876543210', text: 'STOP' })).toEqual({ ok: false });
-            expect((await p.submitTemplate({})).ok).toBe(false);
-        }
+describe('sms is not integrated, whatsapp needs a restaurant connection, and the registry', () => {
+    test('sms always fails permanently with NOT_INTEGRATED and never throws', async () => {
+        const p = messaging.getProvider('sms');
+        expect(await p.send({ to: '+919876543210', channel: 'sms' })).toMatchObject({ ok: false, retryable: false, errorCode: 'NOT_INTEGRATED' });
+        expect(p.verifyInbound({ phone: '9876543210', text: 'STOP' })).toEqual({ ok: false });
+        expect((await p.submitTemplate({})).ok).toBe(false);
+    });
+
+    test('whatsapp without a restaurant fails permanently (WHATSAPP_NOT_READY) and never throws; it no longer answers NOT_INTEGRATED', async () => {
+        const p = messaging.getProvider('whatsapp');
+        expect(await p.send({ to: '+919876543210', channel: 'whatsapp' })).toMatchObject({ ok: false, retryable: false, errorCode: 'WHATSAPP_NOT_READY', costUnits: 0 });
+        expect(await p.send()).toMatchObject({ ok: false, retryable: false });
+        expect(p.verifyInbound({ phone: '9876543210', text: 'STOP' })).toEqual({ ok: false });
+        expect(p.capabilities.needsTemplateApproval).toBe(true);
     });
 
     test('mode picks the provider: whatsapp_link has none (the owner taps a link), mock is in-process', () => {
@@ -85,7 +91,8 @@ describe('real providers are not integrated, and the registry', () => {
         expect(messaging.forMode('mock')).toBe(mock);
         expect(messaging.getProvider('nope')).toBeNull();
         expect(messaging.PROVIDER_CHANNELS).toEqual(['mock', 'whatsapp', 'sms']);
-        expect(messaging.MODES).toEqual(['whatsapp_link', 'mock']);
+        expect(messaging.MODES).toEqual(['whatsapp_link', 'mock', 'whatsapp']);
+        expect(messaging.forMode('whatsapp')).toBe(messaging.getProvider('whatsapp'));
     });
 });
 

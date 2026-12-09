@@ -55,10 +55,13 @@ describe('mode switch and queueing', () => {
         expect(res.status).toBe(200);
         expect(res.body.config.mode).toBe('mock');
         expect((await api(A.users.admin).get('/followup/config')).body.config.mode).toBe('mock');
-        for (const mode of ['sms', 'whatsapp', '', 5, null]) {
+        for (const mode of ['sms', 'whatsappx', '', 5, null]) {
             res = await api(A.users.admin).put('/followup/config').send({ mode });
             expect([mode, res.status, res.body.code]).toEqual([mode, 400, 'CONFIG_INVALID']);
         }
+        // 'whatsapp' (real sending) is a valid mode since slice 4, but needs a connected account and approved templates
+        res = await api(A.users.admin).put('/followup/config').send({ mode: 'whatsapp' });
+        expect([res.status, res.body.code]).toEqual([409, 'WHATSAPP_NOT_READY']);
         res = await api(A.users.admin).put('/followup/config').send({ mode: 'whatsapp_link' });
         expect(res.body.config.mode).toBe('whatsapp_link');
         // a partial update keeps the chosen mode

@@ -32,8 +32,10 @@ const notFound = () => httpError(404, { success: false, message: 'Order not foun
 
 async function loadOrder(req, { lean = false, populate = false } = {}) {
     const { id } = req.params;
-    if (!isObjectId(id)) throw notFound();
-    let q = Order.findOne({ _id: id, ...tenantFilter(req) });
+    // Staff screens carry the human order number (ORD-...) from notifications, the internal id elsewhere.
+    const byOrderId = !isObjectId(id) && typeof id === 'string' && /^[A-Za-z0-9_-]{4,60}$/.test(id);
+    if (!isObjectId(id) && !byOrderId) throw notFound();
+    let q = Order.findOne({ ...(byOrderId ? { orderId: id } : { _id: id }), ...tenantFilter(req) });
     if (populate) q = q.populate('table', 'name mergedWith status').populate('waiter', 'name');
     if (lean) q = q.lean();
     const order = await q;

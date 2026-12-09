@@ -351,7 +351,8 @@ exports.getPlatformAnalytics = async (_req, res) => {
 
         // ── Post-process: System health ──────────────────────────────
         const emailConfigured = Boolean(process.env.EMAIL_PROVIDER);
-        const razorpayConfigured = Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+        const billingKeys = require('../../services/platformRazorpay').credentials();
+        const razorpayConfigured = Boolean(billingKeys.keyId && billingKeys.keySecret);
         const lastWebhookAt = lastRazorpayAudit?.createdAt || null;
         const lastWebhookAgeHours = lastWebhookAt
             ? Math.round((now.getTime() - new Date(lastWebhookAt).getTime()) / (60 * 60 * 1000))

@@ -18,7 +18,8 @@ const ACTIONS = [
     'followup.phone_unmasked', 'followup.export', 'followup.consent_staff_entry', 'followup.consent_removed',
     'followup.offer_created', 'followup.offer_updated', 'followup.template_changed', 'followup.config_changed',
     'followup.send_batch', 'followup.link_opened',
-    'followup.requeue', 'followup.voucher_redeemed', 'followup.redemption_voided', 'followup.inbound_simulated', 'followup.contact_erased',
+    'followup.automation_changed', 'followup.automation_run',
+    'followup.requeue', 'followup.voucher_redeemed', 'followup.redemption_voided', 'followup.inbound_simulated', 'followup.contact_erased', 'followup.whatsapp_changed',
     'other',
 ];
 

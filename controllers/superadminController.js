@@ -7,6 +7,7 @@ module.exports = {
     ...require('./superadmin/restaurantCreate'),
     ...require('./superadmin/subscriptions'),
     ...require('./superadmin/plans'),
+    ...require('./superadmin/razorpaySettings'),
     ...require('./superadmin/addons'),
     ...require('./superadmin/analytics'),
     ...require('./superadmin/auditLogs'),

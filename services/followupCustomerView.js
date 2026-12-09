@@ -62,6 +62,8 @@ async function loadRecords(scope, { alsoKeys = [] } = {}) {
                 visits: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'Paid'] }, 1, 0] } },
                 spend: { $sum: { $cond: [{ $eq: ['$paymentStatus', 'Paid'] }, { $ifNull: ['$total', 0] }, 0] } },
                 last: { $max: { $cond: [{ $eq: ['$paymentStatus', 'Paid'] }, '$createdAt', null] } },
+                // first paid order (the first_visit automation): when it was paid, else created
+                first: { $min: { $cond: [{ $eq: ['$paymentStatus', 'Paid'] }, { $ifNull: ['$paidAt', '$createdAt'] }, null] } },
             } },
         ]),
         isPinned ? [] : Wallet.distinct('user', { restaurant: restaurantId }),
@@ -83,7 +85,7 @@ async function loadRecords(scope, { alsoKeys = [] } = {}) {
     const get = (key, phoneKey) => {
         let r = byHash.get(key);
         if (!r) {
-            r = { key, phoneKey, name: '', userId: null, source: null, visits: 0, spend: 0, last: null, lastUserAt: null, contact: null, verified: null };
+            r = { key, phoneKey, name: '', userId: null, source: null, visits: 0, spend: 0, last: null, first: null, lastUserAt: null, contact: null, verified: null };
             byHash.set(key, r);
         }
         return r;
@@ -98,6 +100,7 @@ async function loadRecords(scope, { alsoKeys = [] } = {}) {
             r.visits += st.visits;
             r.spend += st.spend;
             if (st.last && (!r.last || st.last > r.last)) r.last = st.last;
+            if (st.first && (!r.first || st.first < r.first)) r.first = st.first;
         }
         // Name / user link from the most recently active user with this phone.
         const at = st && st.last ? st.last : new Date(0);

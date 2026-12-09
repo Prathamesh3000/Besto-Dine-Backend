@@ -55,6 +55,7 @@ const deliveryQuoteLimiter = makeLimiter({
 router.post('/delivery-quote', optionalAuth, deliveryQuoteLimiter, ov.orderDeliveryQuote, featureGate('takeaway'), require('../controllers/deliveryController').getDeliveryQuote);
 
 // Staff-only routes
+router.get('/upi-available', optionalAuth, orderController.upiAvailable);   // before the /:id routes
 router.get('/live', protect, staffOnly, orderController.getLiveOrders);
 router.get('/past', protect, staffOnly, orderController.getPastOrders);
 router.get('/refunds', protect, staffOnly, orderController.getRefunds);
@@ -179,6 +180,8 @@ router.patch('/:id/payment', optionalAuth, ov.orderPayment, idempotency({ requir
 // admin table drawer's red alert banner so a waiter can be sent with
 // a bill slip. optionalAuth keeps it usable from the guest QR flow.
 router.post('/:id/request-counter-payment', optionalAuth, ov.orderIdOnly, orderController.requestCounterPayment);
+// Customer pays the restaurant's own UPI ID: QR / app link for their order.
+router.get('/:id/upi-checkout', optionalAuth, ov.orderIdOnly, orderController.upiCheckout);
 
 // Cancel, rate & repeat — optionalAuth so guests can still operate via QR session,
 // controller enforces ownership for authenticated users

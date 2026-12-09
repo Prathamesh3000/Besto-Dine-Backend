@@ -19,6 +19,7 @@
 
 const crypto = require('crypto');
 const Razorpay = require('razorpay');
+const platformRazorpay = require('../services/platformRazorpay');
 const Restaurant = require('../models/restaurant');
 const SubscriptionPlan = require('../models/subscriptionPlan');
 const SubscriptionInvoice = require('../models/subscriptionInvoice');
@@ -204,11 +205,9 @@ async function assertNoSignupConflict({ email, phone, emailMessage = REGISTER_EM
 // ─── Payment (paid plan at signup) ───────────────────────────────────────
 
 function razorpayClient() {
-    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) return null;
-    return new Razorpay({
-        key_id: process.env.RAZORPAY_KEY_ID,
-        key_secret: process.env.RAZORPAY_KEY_SECRET,
-    });
+    const { keyId, keySecret } = platformRazorpay.credentials();
+    if (!keyId || !keySecret) return null;
+    return new Razorpay({ key_id: keyId, key_secret: keySecret });
 }
 
 function safeEqual(a, b) {
@@ -247,7 +246,7 @@ async function verifySignupPayment({ plan, cycle, payment }) {
     if (!client) {
         throw new SignupError(503, null, 'Online billing is temporarily unavailable. Please try again later.', 'BILLING_NOT_CONFIGURED');
     }
-    const expectedSig = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+    const expectedSig = crypto.createHmac('sha256', platformRazorpay.credentials().keySecret)
         .update(`${orderId}|${paymentId}`).digest('hex');
     if (!safeEqual(expectedSig, signature)) {
         logger.warn(`signup payment: signature mismatch for order ${orderId}`);

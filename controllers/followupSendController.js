@@ -19,8 +19,8 @@ const { followupAvailable } = require('./followupConsentController');
 const { recordTenantAudit } = require('../services/tenantAuditService');
 
 const FILTERS = ['all', 'optedIn', 'birthdayThisMonth', 'anniversaryThisMonth', 'lapsed', 'vip'];
-const STATUSES = ['pending', 'claimed', 'ready', 'opened', 'sent', 'delivered', 'cancelled', 'skipped', 'failed'];
-const KINDS = ['send', 'reminder'];
+const STATUSES = ['pending', 'claimed', 'ready', 'opened', 'sent', 'delivered', 'read', 'cancelled', 'skipped', 'failed'];
+const KINDS = ['send', 'reminder', 'automation'];
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const bad = (code, message) => new FollowupError(code, message, 400);
 
@@ -58,7 +58,7 @@ function parseSelection(body) {
     if (!isObj(body)) throw bad('INVALID_BODY', 'Send a JSON body');
     const unknown = Object.keys(body).filter((k) => !['channel', 'contactKeys', 'allMatching', 'filter'].includes(k));
     if (unknown.length) throw bad('INVALID_BODY', `Unknown field: ${unknown[0].slice(0, 40)}`);
-    // The queued channel always follows the restaurant's configured mode (whatsapp_link or mock); a client that
+    // The queued channel always follows the restaurant's configured mode (whatsapp_link, mock or whatsapp); a client that
     // still sends 'whatsapp_link' in mock mode is not an error.
     if (!['whatsapp_link', 'mock'].includes(body.channel)) throw bad('CHANNEL_NOT_AVAILABLE', "Only the 'whatsapp_link' and 'mock' channels are available");
     const hasKeys = body.contactKeys !== undefined;

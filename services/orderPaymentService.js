@@ -117,6 +117,62 @@ async function recordPaidOrderLedger(req, order, tf, prevOrder = null) {
 // Idempotent — re-tapping the button on the customer side just
 // refreshes the timestamp; no duplicate notifications because we
 // gate the create on transition (existing flag absent).
+/** What the customer owes now: the whole table's unpaid rounds for dine-in, else this order. */
+async function payableFor(order, tf) {
+  const dueOf = (o) => (Number(o.total) || 0) - (Number(o.manualDiscount) || 0) - (Number(o.amountPaid) || 0);
+  let payable = Math.round(Math.max(0, dueOf(order)) * 100) / 100;
+  if (order.table && order.status !== 'awaiting-payment') {
+    try {
+      const rounds = await Order.find({
+        table: order.table,
+        status: { $in: ['new', 'preparing', 'ready', 'served'] },
+        paymentStatus: { $ne: 'Paid' },
+        ...tf,
+      }).select('total manualDiscount amountPaid').lean();
+      if (rounds.length) payable = Math.round(Math.max(0, rounds.reduce((s, o) => s + dueOf(o), 0)) * 100) / 100;
+    } catch { /* fall back to single-order total */ }
+  }
+  return payable;
+}
+
+/** Does this restaurant (or the caller's branch) have a UPI ID customers can pay? */
+async function upiAvailable(req) {
+  const { resolvePayee } = require('./upiPayment');
+  const restaurant = tenantId(req);
+  if (!restaurant) return reply(200, { success: true, available: false });
+  const payee = await resolvePayee(restaurant, req.branch?._id || null);
+  return reply(200, { success: true, available: !!payee, payeeName: payee ? payee.name : '' });
+}
+
+/** The restaurant's own UPI QR / app link for what the caller owes on their order. */
+async function upiCheckout(req) {
+  const { resolvePayee } = require('./upiPayment');
+  const { buildUpiUri, buildNote, maskVpa, qrDataUrl, MAX_UPI_AMOUNT } = require('../utils/upiQr');
+  const { id } = req.params;
+  const tf = tenantFilter(req);
+  let order = mongoose.Types.ObjectId.isValid(id) ? await Order.findOne({ _id: id, ...tf }).lean() : null;
+  if (!order) order = await Order.findOne({ orderId: id, ...tf }).lean();
+  if (!order) throw httpError(404, { success: false, message: 'Order not found' });
+  const access = orderAccessForCaller(req, order);
+  if (!access.allowed) {
+    if (!req.user) throw httpError(401, { success: false, code: access.reason || 'SCAN_TOKEN_REQUIRED', message: 'Please re-scan the table QR code (or log in) to continue.' });
+    throw httpError(403, { success: false, code: access.reason, message: 'You can only pay your own orders' });
+  }
+  if (order.paymentStatus === 'Paid') throw httpError(400, { success: false, code: 'ALREADY_PAID', message: 'This bill is already paid.' });
+  if (order.status === 'cancelled') throw httpError(400, { success: false, code: 'ORDER_CANCELLED', message: 'This order has been cancelled.' });
+  const payee = await resolvePayee(order.restaurant, order.branch);
+  if (!payee) throw httpError(409, { success: false, code: 'UPI_NOT_CONFIGURED', message: 'This restaurant has not set up UPI payment. Please pay at the counter.' });
+  const amount = await payableFor(order, tf);
+  if (!(amount > 0)) throw httpError(409, { success: false, code: 'NOTHING_DUE', message: 'There is nothing left to pay.' });
+  if (amount > MAX_UPI_AMOUNT) throw httpError(409, { success: false, code: 'UPI_AMOUNT_TOO_HIGH', message: 'This amount is above the UPI limit. Please pay at the counter.' });
+  const upiUri = buildUpiUri({ vpa: payee.vpa, payeeName: payee.name, amount, orderRef: order.orderId, note: buildNote({ orderId: order.orderId }) });
+  return reply(200, {
+    success: true, orderId: order.orderId, amount,
+    payee: { name: payee.name, upiIdMasked: maskVpa(payee.vpa) },
+    upiUri, qrDataUrl: await qrDataUrl(upiUri),
+  });
+}
+
 async function requestCounterPayment(req) {
   const { id } = req.params;
   const tf = tenantFilter(req);
@@ -157,13 +213,17 @@ async function requestCounterPayment(req) {
   }
 
   const wasAlreadyRequested = !!order.counterPaymentRequestedAt;
+  // { method: 'upi' } = "I have paid to the restaurant's UPI ID, please check".
+  const upi = req.body && req.body.method === 'upi';
+  const firstUpiClaim = upi && !order.upiClaimedAt;
   order.counterPaymentRequestedAt = new Date();
+  if (upi) order.upiClaimedAt = new Date();
   // Stamp the requested method so the table drawer's "Mark Paid"
   // button defaults to cash. Customer can still pick a different
   // method at the counter — admin overrides on settle.
   // A part-paid order keeps its method (money was already taken by wallet /
   // online); overwriting it with 'cash' would hide that.
-  if (order.paymentStatus !== 'Partially Paid') order.paymentMethod = 'cash';
+  if (order.paymentStatus !== 'Partially Paid') order.paymentMethod = upi ? 'upi' : 'cash';
   await order.save();
 
   // Bill-consistency: the customer bill, admin drawer, and waiter settle
@@ -173,23 +233,7 @@ async function requestCounterPayment(req) {
   // round's taxes/tip/coupon/points), minus any manual discount and
   // whatever was already paid on a 'Partially Paid' round (e.g. from the
   // wallet). Falls back to the single order when it has no table.
-  const dueOf = (o) => (Number(o.total) || 0) - (Number(o.manualDiscount) || 0) - (Number(o.amountPaid) || 0);
-  let payableTotal = Math.round(Math.max(0, dueOf(order)) * 100) / 100;
-  if (order.table) {
-    try {
-      const tableRounds = await Order.find({
-        table: order.table,
-        status: { $in: ['new', 'preparing', 'ready', 'served'] },
-        paymentStatus: { $ne: 'Paid' },
-        ...tf,
-      }).select('total manualDiscount amountPaid').lean();
-      if (tableRounds.length) {
-        payableTotal = Math.round(
-          Math.max(0, tableRounds.reduce((s, o) => s + dueOf(o), 0)) * 100,
-        ) / 100;
-      }
-    } catch { /* fall back to single-order total */ }
-  }
+  const payableTotal = await payableFor(order, tf);
 
   // Pull the table name lazily so the notification description
   // can read "Table 5 wants to settle bill — ₹500" instead of an
@@ -221,8 +265,8 @@ async function requestCounterPayment(req) {
   // Skip the notification + socket emit on a duplicate request
   // (customer tapped twice / page reload). The timestamp refresh
   // above is enough to keep the drawer alert active.
-  if (!wasAlreadyRequested) {
-    await notifyCounterPaymentRequested(req, { order, payableTotal, tableLabel, tableAreaName, responsibleWaiterId });
+  if (!wasAlreadyRequested || firstUpiClaim) {
+    await notifyCounterPaymentRequested(req, { order, payableTotal, tableLabel, tableAreaName, responsibleWaiterId, upi });
   }
 
   return reply(200, { success: true, order: { orderId: order.orderId, counterPaymentRequestedAt: order.counterPaymentRequestedAt } });
@@ -610,6 +654,8 @@ async function finalizeCustomerPaidOrder(req, updatedOrder, tf) {
 }
 module.exports = {
   recordPaidOrderLedger,
+  upiAvailable,
+  upiCheckout,
   requestCounterPayment,
   applyCouponToOrder,
   customerPayment,

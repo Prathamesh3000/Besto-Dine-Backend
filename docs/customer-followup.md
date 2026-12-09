@@ -300,4 +300,14 @@ Built: plan key and permissions, consent store (events, state, suppression, plat
 
 Still not built: real WhatsApp Business, SMS and DLT adapters, delivery and inbound webhooks, template submission (Slice 4, needs external accounts and approvals).
 
+## 16. Slice 4 status (as built): your own WhatsApp account and automations
 
+**Own WhatsApp Business Cloud API account (decision: each restaurant connects its own Meta account).** The owner pastes Phone Number ID, WhatsApp Business Account ID, a permanent access token and the app secret under Settings. Secrets are encrypted at rest (AES-256-GCM, key `FOLLOWUP_CREDENTIALS_KEY`), write-only over the API (only the last 4 characters of the token are ever shown) and never logged. `PUT/DELETE /followup/whatsapp` and `POST /followup/whatsapp/verify` are owner-only; `PUT` verifies the credentials against the Graph API. Meta bills the restaurant directly.
+
+**Templates.** WhatsApp only lets a business start a conversation with a Meta-approved template. Each message (offer, reminder, and the five automation messages) can be submitted from Settings (`POST /followup/templates/:key/submit`, category MARKETING, `{name}`-style placeholders mapped to `{{1}}, {{2}}...`) and refreshed with `POST /followup/templates/sync`. Editing an approved template resets it to "not submitted". Mode `whatsapp` (automatic sending from the owner's number) can only be chosen when the connection is connected and every template in use is approved (409 `WHATSAPP_NOT_READY` lists what is missing).
+
+**Sending and receipts.** In mode `whatsapp` the existing worker sends through the owner's connection with all send-time gates (consent, STOP, caps, quiet hours, quota). Meta's webhook (`GET/POST /api/v1/webhooks/whatsapp/:hookToken`, token per restaurant, `X-Hub-Signature-256` checked with the app secret) updates each message: Sent, Delivered, Read, Failed, and handles a customer's STOP reply (suppression plus cancelling queued messages). Delivered/Read exist only for real WhatsApp rows; wa.me and test-mode rows keep their own labels.
+
+**Automations** (`/followup/automations`): birthday, anniversary, inactive customers, offer-code expiry reminder, first-visit thank-you with a Google review link. Each is switched on with its offer and settings; a 15-minute job (`FOLLOWUP_AUTOMATION_DISABLED` turns it off) queues messages exactly like a manual send, with a database-level once-per-customer-per-period guard, consent/STOP/quiet-hours/cap checks, a preview with no side effects, "Run now", and an activity log. In wa.me link mode automations only prepare messages for the owner to open; in test and WhatsApp modes they are sent by the worker.
+
+Not built: SMS and DLT, media/interactive messages, replies other than STOP, Meta Embedded Signup (platform-level onboarding).

@@ -180,15 +180,13 @@ const sendKey = (offerId, hash, n) => `offer:${offerId}:${hash}:${n}`;
  * mock: 'pending' for the worker, due now, or at the next window opening when queued outside the quiet hours.
  */
 function rowMode(ctx) {
-    if (ctx.cfg.mode !== 'mock') return { channel: 'whatsapp_link', status: 'ready' };
+    if (ctx.cfg.mode !== 'mock' && ctx.cfg.mode !== 'whatsapp') return { channel: 'whatsapp_link', status: 'ready' };
     const win = sendWindowStatus(ctx.at, ctx.tz, ctx.cfg.quietStart, ctx.cfg.quietEnd);
-    return { channel: 'mock', status: 'pending', nextAttemptAt: win.open ? ctx.at : win.nextOpenAt };
+    return { channel: ctx.cfg.mode, status: 'pending', nextAttemptAt: win.open ? ctx.at : win.nextOpenAt };
 }
 
-/** Create (or repair) the voucher and the send row. { ok:true, outboxId } or { ok:false } when already queued. */
-async function queueOne(ctx, offer, rec) {
-    const { restaurantId, userId } = ctx;
-    const contact = await ensureContact(restaurantId, rec);
+/** The voucher for (offer, customer): found or issued (one code per customer per offer). Shared with the automations. */
+async function issueVoucher(restaurantId, offer, rec, contact) {
     let voucher = null;
     for (let attempt = 0; attempt < 6 && !voucher; attempt++) {
         voucher = await FollowupVoucher.findOne({ restaurant: restaurantId, offer: offer._id, phoneHash: rec.key });
@@ -202,6 +200,14 @@ async function queueOne(ctx, offer, rec) {
         }
     }
     if (!voucher) throw new Error('Could not issue a voucher code');
+    return voucher;
+}
+
+/** Create (or repair) the voucher and the send row. { ok:true, outboxId } or { ok:false } when already queued. */
+async function queueOne(ctx, offer, rec) {
+    const { restaurantId, userId } = ctx;
+    const contact = await ensureContact(restaurantId, rec);
+    const voucher = await issueVoucher(restaurantId, offer, rec, contact);
     if (voucher.status !== 'issued') return { ok: false };
     try {
         const row = await MessageOutbox.create({
@@ -272,7 +278,7 @@ async function planRemind(ctx, offer, sel) {
                 const n = repair ? rc : rc + 1;
                 const prev = rows.get(`${k}:${n - 1}`);
                 if (n > maxN) o = 'max_reminders';
-                else if (prev !== 'opened' && prev !== 'sent' && prev !== 'delivered') o = 'not_sent_yet';
+                else if (prev !== 'opened' && prev !== 'sent' && prev !== 'delivered' && prev !== 'read') o = 'not_sent_yet';
                 else if (atCap(usage.get(k), cfg)) o = 'capped';
                 else { o = 'eligible'; numbers.set(k, { n, repair, voucherId: v._id }); }
             }
@@ -329,16 +335,17 @@ function serialize(row, offers, contacts) {
     const offer = offers.get(String(row.offer));
     const contact = contacts.get(String(row.contact));
     return {
-        id: String(row._id), offerId: String(row.offer), offerTitle: offer ? offer.title : '',
+        id: String(row._id), offerId: row.offer ? String(row.offer) : null, offerTitle: offer ? offer.title : '', automationType: row.automationType || null,
         key: row.phoneHash, name: contact ? contact.name || '' : '', phone: row.phoneMasked,
         channel: row.channel, kind: row.kind, reminderNumber: row.reminderNumber, status: row.status,
         skipReason: row.skipReason || '', createdAt: row.createdAt, openedAt: row.openedAt, sentAt: row.sentAt,
         attempts: row.attempts || 0, nextAttemptAt: row.nextAttemptAt || null, lastError: row.errorCode || '', costUnits: row.costUnits || 0,
+        providerStatusAt: row.providerStatusAt || null,
     };
 }
 
 async function decorateRows(restaurantId, rows) {
-    const offerIds = [...new Set(rows.map((r) => String(r.offer)))];
+    const offerIds = [...new Set(rows.filter((r) => r.offer).map((r) => String(r.offer)))]; // automation first_visit rows have no offer
     const contactIds = [...new Set(rows.map((r) => String(r.contact)))];
     const [offers, contacts] = await Promise.all([
         offerIds.length ? FollowupOffer.find({ restaurant: restaurantId, _id: { $in: offerIds } }).select('title').lean() : [],
@@ -401,8 +408,9 @@ async function openRow(ctx, rowId) {
         FollowupVoucher.findOne({ restaurant: restaurantId, _id: row.voucher }).lean(),
         FollowupContact.findOne({ restaurant: restaurantId, _id: row.contact }).lean(),
     ]);
-    if (!offerIsLive(offer, tz, at)) throw err('OFFER_INACTIVE', 'This offer is not active, so its messages cannot go out');
-    if (!voucher || voucher.status !== 'issued') throw err('VOUCHER_CLOSED', 'This offer code is no longer open');
+    // an automation row without an offer (first_visit thank-you) has no offer / voucher to check
+    if (row.offer && !offerIsLive(offer, tz, at)) throw err('OFFER_INACTIVE', 'This offer is not active, so its messages cannot go out');
+    if (row.offer && (!voucher || voucher.status !== 'issued')) throw err('VOUCHER_CLOSED', 'This offer code is no longer open');
     const st = (await consent.getConsentStates(restaurantId, [row.phoneHash])).get(row.phoneHash);
     if (st.status === 'suppressed') throw err('SUPPRESSED', 'This customer asked to stop receiving messages');
     if (!consent.isSendable(st)) throw err('NO_CONSENT', 'This customer has not agreed to receive offers');
@@ -452,7 +460,8 @@ async function openRow(ctx, rowId) {
     const body = await templateBody(restaurantId, usedRow.templateKey);
     const text = renderTemplate(body, {
         name: String(contact.name || '').trim().split(/\s+/)[0] || 'there',
-        offer: offer.title, code: formatCode(voucher.code), valid_till: formatYmd(offer.validTo), restaurant: ctx.restaurantName,
+        offer: offer ? offer.title : '', code: voucher ? formatCode(voucher.code) : '', valid_till: offer ? formatYmd(offer.validTo) : '', restaurant: ctx.restaurantName,
+        ...(await require('./followupAutomation').extraVariables(restaurantId, usedRow)),
     });
     const url = buildWaLink(contact.phoneKey, text);
     const [item] = await decorateRows(restaurantId, [usedRow.toObject ? usedRow.toObject() : usedRow]);
@@ -472,8 +481,8 @@ async function requeueRow(ctx, rowId) {
     const st = (await consent.getConsentStates(restaurantId, [row.phoneHash])).get(row.phoneHash) || { status: 'not_asked' };
     if (st.status === 'suppressed') throw err('SUPPRESSED', 'This customer asked to stop receiving messages');
     if (!consent.isSendable(st)) throw err('NO_CONSENT', 'This customer has not agreed to receive offers');
-    if (!offerIsLive(offer, tz, at)) throw err('OFFER_INACTIVE', 'This offer is not active, so its messages cannot go out');
-    if (!voucher || voucher.status !== 'issued') throw err('VOUCHER_CLOSED', 'This offer code is no longer open');
+    if (row.offer && !offerIsLive(offer, tz, at)) throw err('OFFER_INACTIVE', 'This offer is not active, so its messages cannot go out');
+    if (row.offer && (!voucher || voucher.status !== 'issued')) throw err('VOUCHER_CLOSED', 'This offer code is no longer open');
     // a provider (mock) row goes back to the worker's queue, due now; a wa.me row waits for the owner
     const back = isProviderChannel(row.channel)
         ? { status: 'pending', nextAttemptAt: at, attempts: 0, claimedUntil: null, skipReason: '', errorCode: '' }
@@ -499,5 +508,5 @@ const markSent = (restaurantId, rowId) => transition(restaurantId, rowId, ['open
 const cancelRow = (restaurantId, rowId) => transition(restaurantId, rowId, ['ready', 'opened', 'pending'], { status: 'cancelled' });
 
 module.exports = {
-    MAX_KEYS, SEND_OUTCOMES, REMIND_OUTCOMES, now, loadConfig, offerIsLive, templateBody, periodStarts, atCap, runSend, runRemind, listOutbox, openRow, markSent, cancelRow, requeueRow,
+    MAX_KEYS, SEND_OUTCOMES, REMIND_OUTCOMES, now, loadConfig, offerIsLive, templateBody, periodStarts, atCap, openedCounts, ensureContact, issueVoucher, runSend, runRemind, listOutbox, openRow, markSent, cancelRow, requeueRow,
 };

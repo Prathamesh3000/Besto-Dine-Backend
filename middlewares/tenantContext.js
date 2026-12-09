@@ -191,6 +191,7 @@ async function proceed(req, next) {
  *   /auth/*            — login/register (tenant is not known yet)
  *   /superadmin/*      — platform-level
  *   /razorpay/webhook  — server-to-server, no tenant context
+ *   /webhooks/whatsapp — Meta's server-to-server calls for a restaurant's own WhatsApp number
  *
  * The exempt list is centralized as STRICT_EXEMPT_PREFIXES so adding
  * a new unauthenticated route is a one-line change.
@@ -225,6 +226,8 @@ const STRICT_EXEMPT_PREFIXES = [
     '/auth',
     '/superadmin',
     '/razorpay/webhook',
+    // a restaurant's WhatsApp webhook: the hook token identifies the restaurant, the signature authenticates Meta
+    '/webhooks/whatsapp',
     // QR scan is the tenant-discovery endpoint for the customer app.
     // The qrToken is cryptographically random and looked up globally;
     // the response establishes the tenant for all subsequent requests.

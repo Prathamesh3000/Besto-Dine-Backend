@@ -640,7 +640,7 @@ exports.createRegisterOrder = async (req, res) => {
                 orderId: order.id,
                 amount: charge.totalPaise,
                 currency: 'INR',
-                keyId: process.env.RAZORPAY_KEY_ID,
+                keyId: require('../services/platformRazorpay').credentials().keyId,
                 plan: { _id: plan._id, slug: plan.slug, name: plan.name },
                 billingCycle: cycle,
                 baseAmount: charge.basePaise,

@@ -89,6 +89,12 @@ describe('exposeSeats / seatIdleMs', () => {
         expect(exposeSeats({ _id: 't' }).seatsTaken).toBe(0);
     });
 
+    test('adds the newest scan time (and still no identities)', () => {
+        const out = exposeSeats({ _id: 't', seats: [{ keys: ['s:a'], joinedAt: minsAgo(9) }, { keys: ['s:b'], joinedAt: minsAgo(2) }] });
+        expect(out).toEqual({ _id: 't', seatsTaken: 2, lastScanAt: minsAgo(2) });
+        expect(JSON.stringify(out)).not.toMatch(/s:a|s:b/);
+    });
+
     test('idle timeout defaults to 30 minutes and honours TABLE_SEAT_IDLE_MINUTES', () => {
         const prev = process.env.TABLE_SEAT_IDLE_MINUTES;
         delete process.env.TABLE_SEAT_IDLE_MINUTES;

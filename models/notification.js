@@ -55,6 +55,8 @@ const notificationSchema = new mongoose.Schema({
     orderId: String,
     amount: Number,
     table: String,
+    // Payment alerts: how the customer says they are paying ('cash' | 'upi'), so the settle screen opens right.
+    method: String,
     // Floor/section name (Indoor, Outdoor, Terrace…). Carried so the
     // waiter's notification list can be grouped by section: a waiter
     // working Outdoor should be able to see their own floor's alerts

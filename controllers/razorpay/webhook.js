@@ -37,7 +37,8 @@ const {
  */
 exports.handleWebhook = async (req, res) => {
     try {
-        const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+        // The env secret (customer orders) and the super admin's saved one (subscriptions).
+        const secrets = require('../../services/platformRazorpay').webhookSecrets();
         const signature = req.headers['x-razorpay-signature'];
 
         // ── R-03: webhook retry-storm protection ────────────────────────
@@ -69,7 +70,7 @@ exports.handleWebhook = async (req, res) => {
         };
 
         // 1. Signature Verification — MANDATORY when secret is configured
-        if (!webhookSecret) {
+        if (!secrets.length) {
             // Keep the 5xx here: we WANT Razorpay to retry until ops
             // rolls out the secret; otherwise we permanently lose the
             // event. Razorpay's 24h retry window covers most incidents.
@@ -106,12 +107,9 @@ exports.handleWebhook = async (req, res) => {
             rawBody = JSON.stringify(req.body);
         }
 
-        const expectedSig = crypto
-            .createHmac('sha256', webhookSecret)
-            .update(rawBody)
-            .digest('hex');
+        const signed = secrets.some((secret) => safeEqual(crypto.createHmac('sha256', secret).update(rawBody).digest('hex'), signature));
 
-        if (!safeEqual(expectedSig, signature)) {
+        if (!signed) {
             // Signature mismatch. Retry won't help (HMAC is deterministic),
             // and a brute-force attacker against SHA-256 isn't a real
             // threat. Log at ERROR so ops SIEM pipelines catch it —

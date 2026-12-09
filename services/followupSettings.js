@@ -16,7 +16,7 @@ const { windowError, resolveConfig } = require('../utils/followupWindow');
 const { MODES } = require('../utils/messaging');
 
 const OCCASIONS = ['birthday', 'anniversary', 'general', 'winback'];
-const TEMPLATE_KEYS = ['offer', 'reminder'];
+const TEMPLATE_KEYS = ['offer', 'reminder', 'automation_birthday', 'automation_anniversary', 'automation_inactive', 'automation_code_expiry', 'automation_first_visit'];
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
 class SettingsError extends Error {
@@ -119,7 +119,7 @@ async function countsForOffers(restaurant, offerIds) {
             // opened / markedSent are the wa.me owner actions; provider (mock) sends are counted as `sent`
             opened: { $sum: { $cond: [{ $and: [{ $eq: ['$channel', 'whatsapp_link'] }, { $in: ['$status', ['opened', 'sent']] }] }, 1, 0] } },
             markedSent: { $sum: { $cond: [{ $and: [{ $eq: ['$channel', 'whatsapp_link'] }, { $eq: ['$status', 'sent'] }] }, 1, 0] } },
-            sent: { $sum: { $cond: [{ $and: [{ $ne: ['$channel', 'whatsapp_link'] }, { $in: ['$status', ['sent', 'delivered']] }] }, 1, 0] } },
+            sent: { $sum: { $cond: [{ $and: [{ $ne: ['$channel', 'whatsapp_link'] }, { $in: ['$status', ['sent', 'delivered', 'read']] }] }, 1, 0] } },
         } },
     ]);
     for (const r of rows) Object.assign(map.get(String(r._id)), { queued: r.queued, opened: r.opened, markedSent: r.markedSent, sent: r.sent });
@@ -148,7 +148,7 @@ async function offerStats(restaurant, offerId) {
         else {
             if (status === 'failed') s.failed += n;
             if (status === 'pending' || status === 'claimed') s.pending += n;
-            if (provider && (status === 'sent' || status === 'delivered')) s.sent += n;
+            if (provider && (status === 'sent' || status === 'delivered' || status === 'read')) s.sent += n;
             if (kind === 'send') {
                 s.queued += n;
                 if (!provider && (status === 'opened' || status === 'sent')) s.opened += n;
@@ -161,7 +161,11 @@ async function offerStats(restaurant, offerId) {
 
 // ---- templates ----
 const templateJson = (key, row) => ({
-    key, channel: 'whatsapp', body: row ? row.body : DEFAULT_TEMPLATES[key], isDefault: !row, placeholders: [...ALLOWED_PLACEHOLDERS],
+    key, channel: 'whatsapp', body: row ? row.body : DEFAULT_TEMPLATES[key], isDefault: !row || row.body === DEFAULT_TEMPLATES[key], placeholders: [...ALLOWED_PLACEHOLDERS],
+    meta: {
+        metaName: (row && row.metaName) || `bd_${key}_v${(row && row.metaVersion) || 1}`, language: 'en',
+        metaStatus: (row && row.metaStatus) || 'none', metaReason: (row && row.metaReason) || '',
+    },
 });
 
 async function listTemplates(restaurant) {

@@ -8,6 +8,7 @@
     "x-global-v1-middleware": [
       "require('./utils/cookieAuth').csrfGuard(isOriginAllowed)",
       "optionalAuth",
+      "require('./services/platformRazorpay').refreshMiddleware",
       "attachTenant",
       "require('./middlewares/tableSessionGuard')",
       "requirePasswordCurrent",
@@ -5664,6 +5665,151 @@
         "x-handler": "c.auditExport"
       }
     },
+    "/api/v1/followup/automations": {
+      "get": {
+        "operationId": "getApiV1FollowupAutomations",
+        "summary": "GET /api/v1/followup/automations",
+        "tags": [
+          "followupAutomation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.list"
+      }
+    },
+    "/api/v1/followup/automations/{type}": {
+      "put": {
+        "operationId": "putApiV1FollowupAutomationsType",
+        "summary": "PUT /api/v1/followup/automations/{type}",
+        "tags": [
+          "followupAutomation"
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.update"
+      }
+    },
+    "/api/v1/followup/automations/{type}/preview": {
+      "post": {
+        "operationId": "postApiV1FollowupAutomationsTypePreview",
+        "summary": "POST /api/v1/followup/automations/{type}/preview",
+        "tags": [
+          "followupAutomation"
+        ],
+        "parameters": [
+          {
+            "name": "type",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.preview"
+      }
+    },
+    "/api/v1/followup/automations/log": {
+      "get": {
+        "operationId": "getApiV1FollowupAutomationsLog",
+        "summary": "GET /api/v1/followup/automations/log",
+        "tags": [
+          "followupAutomation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.log"
+      }
+    },
+    "/api/v1/followup/automations/run-now": {
+      "post": {
+        "operationId": "postApiV1FollowupAutomationsRunNow",
+        "summary": "POST /api/v1/followup/automations/run-now",
+        "tags": [
+          "followupAutomation"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.runNow"
+      }
+    },
     "/api/v1/followup/config": {
       "get": {
         "operationId": "getApiV1FollowupConfig",
@@ -6718,6 +6864,41 @@
         "x-handler": "c.resetTemplate"
       }
     },
+    "/api/v1/followup/templates/{key}/submit": {
+      "post": {
+        "operationId": "postApiV1FollowupTemplatesKeySubmit",
+        "summary": "POST /api/v1/followup/templates/{key}/submit",
+        "tags": [
+          "followupWhatsapp"
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.submitTemplate"
+      }
+    },
     "/api/v1/followup/templates/preview": {
       "post": {
         "operationId": "postApiV1FollowupTemplatesPreview",
@@ -6741,6 +6922,31 @@
         },
         "security": [],
         "x-handler": "c.previewTemplate"
+      }
+    },
+    "/api/v1/followup/templates/sync": {
+      "post": {
+        "operationId": "postApiV1FollowupTemplatesSync",
+        "summary": "POST /api/v1/followup/templates/sync",
+        "tags": [
+          "followupWhatsapp"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.syncTemplates"
       }
     },
     "/api/v1/followup/usage": {
@@ -6898,6 +7104,123 @@
         },
         "security": [],
         "x-handler": "c.lookup"
+      }
+    },
+    "/api/v1/followup/whatsapp": {
+      "get": {
+        "operationId": "getApiV1FollowupWhatsapp",
+        "summary": "GET /api/v1/followup/whatsapp",
+        "tags": [
+          "followupWhatsapp"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "c.getWhatsapp"
+      },
+      "put": {
+        "operationId": "putApiV1FollowupWhatsapp",
+        "summary": "PUT /api/v1/followup/whatsapp",
+        "tags": [
+          "followupWhatsapp"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "adminExclusive"
+        ],
+        "x-handler": "c.putWhatsapp"
+      },
+      "delete": {
+        "operationId": "deleteApiV1FollowupWhatsapp",
+        "summary": "DELETE /api/v1/followup/whatsapp",
+        "tags": [
+          "followupWhatsapp"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "adminExclusive"
+        ],
+        "x-handler": "c.deleteWhatsapp"
+      }
+    },
+    "/api/v1/followup/whatsapp/verify": {
+      "post": {
+        "operationId": "postApiV1FollowupWhatsappVerify",
+        "summary": "POST /api/v1/followup/whatsapp/verify",
+        "tags": [
+          "followupWhatsapp"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "adminExclusive"
+        ],
+        "x-handler": "c.verifyWhatsapp"
       }
     },
     "/api/v1/halls": {
@@ -11375,6 +11698,52 @@
         "x-handler": "orderController.updateOrderStatus"
       }
     },
+    "/api/v1/orders/{id}/upi-checkout": {
+      "get": {
+        "operationId": "getApiV1OrdersIdUpiCheckout",
+        "summary": "GET /api/v1/orders/{id}/upi-checkout",
+        "tags": [
+          "order"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-auth": [
+          "optionalAuth"
+        ],
+        "x-validators": [
+          "ov.orderIdOnly"
+        ],
+        "x-handler": "orderController.upiCheckout"
+      }
+    },
     "/api/v1/orders/{id}/upi-qr": {
       "get": {
         "operationId": "getApiV1OrdersIdUpiQr",
@@ -11975,6 +12344,39 @@
         },
         "security": [],
         "x-handler": "orderController.trackKioskOrder"
+      }
+    },
+    "/api/v1/orders/upi-available": {
+      "get": {
+        "operationId": "getApiV1OrdersUpiAvailable",
+        "summary": "GET /api/v1/orders/upi-available",
+        "tags": [
+          "order"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-auth": [
+          "optionalAuth"
+        ],
+        "x-handler": "orderController.upiAvailable"
       }
     },
     "/api/v1/payments/admin/all": {
@@ -20221,6 +20623,116 @@
         "x-handler": "ctrl.suspendRestaurant"
       }
     },
+    "/api/v1/superadmin/settings/razorpay": {
+      "get": {
+        "operationId": "getApiV1SuperadminSettingsRazorpay",
+        "summary": "GET /api/v1/superadmin/settings/razorpay",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "ctrl.getRazorpaySettings"
+      },
+      "put": {
+        "operationId": "putApiV1SuperadminSettingsRazorpay",
+        "summary": "PUT /api/v1/superadmin/settings/razorpay",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "ctrl.saveRazorpaySettings"
+      },
+      "delete": {
+        "operationId": "deleteApiV1SuperadminSettingsRazorpay",
+        "summary": "DELETE /api/v1/superadmin/settings/razorpay",
+        "tags": [
+          "superadmin"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth": [
+          "protect"
+        ],
+        "x-middleware": [
+          "superAdminPanel",
+          "platformStaffGate",
+          "platformStaffActivity",
+          "superAdminFull"
+        ],
+        "x-handler": "ctrl.removeRazorpaySettings"
+      }
+    },
     "/api/v1/superadmin/signup-leads": {
       "get": {
         "operationId": "getApiV1SuperadminSignupLeads",
@@ -23272,6 +23784,74 @@
           "walletGate"
         ],
         "x-handler": "walletController.redeemPoints"
+      }
+    },
+    "/api/v1/webhooks/whatsapp/{hookToken}": {
+      "get": {
+        "operationId": "getApiV1WebhooksWhatsappHookToken",
+        "summary": "GET /api/v1/webhooks/whatsapp/{hookToken}",
+        "tags": [
+          "followupWhatsappWebhook"
+        ],
+        "parameters": [
+          {
+            "name": "hookToken",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "async (req, res) => { try { const p = W.parseHook(req.params.hookToken); if (!p) return res.status(4"
+      },
+      "post": {
+        "operationId": "postApiV1WebhooksWhatsappHookToken",
+        "summary": "POST /api/v1/webhooks/whatsapp/{hookToken}",
+        "tags": [
+          "followupWhatsappWebhook"
+        ],
+        "parameters": [
+          {
+            "name": "hookToken",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success (response shape not inventoried)."
+          },
+          "400": {
+            "description": "Validation error."
+          },
+          "401": {
+            "description": "Not authenticated (when auth applies)."
+          },
+          "403": {
+            "description": "Forbidden / feature locked / missing permission."
+          }
+        },
+        "security": [],
+        "x-handler": "async (req, res) => { try { const p = W.parseHook(req.params.hookToken); if (!p) return res.status(4"
       }
     },
     "/health": {

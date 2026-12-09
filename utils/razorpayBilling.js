@@ -1,4 +1,5 @@
 const Razorpay = require('razorpay');
+const platformRazorpay = require('../services/platformRazorpay');
 const logger = require('./logger');
 const {
     normalizeCycle, priceWithGst, priceForPlan,
@@ -29,16 +30,18 @@ const {
  */
 
 let _client = null;
+let _clientFor = '';
 
+// Keys come from the super admin's saved settings, else the env (services/platformRazorpay).
 function getClient() {
-    if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+    const { keyId, keySecret } = platformRazorpay.credentials();
+    if (!keyId || !keySecret) {
         return null;
     }
-    if (!_client) {
-        _client = new Razorpay({
-            key_id: process.env.RAZORPAY_KEY_ID,
-            key_secret: process.env.RAZORPAY_KEY_SECRET,
-        });
+    const fingerprint = `${keyId}:${keySecret}`;
+    if (!_client || _clientFor !== fingerprint) {
+        _client = new Razorpay({ key_id: keyId, key_secret: keySecret });
+        _clientFor = fingerprint;
     }
     return _client;
 }
@@ -338,7 +341,7 @@ async function createRazorpaySubscription({ plan, restaurant, customerId, cycle 
             orderId: order.id,
             amount: amountInPaise,
             currency: order.currency,
-            key: process.env.RAZORPAY_KEY_ID,
+            key: platformRazorpay.credentials().keyId,
         };
     }
 }

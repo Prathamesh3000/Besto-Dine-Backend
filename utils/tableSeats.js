@@ -80,11 +80,13 @@ function seatsTakenOf(table) {
 }
 
 // Replace the raw seats array (session ids!) on a lean table with a
-// count, for staff listings.
+// count and the time of the newest scan, for staff listings.
 function exposeSeats(table) {
     if (!table || typeof table !== 'object') return table;
     const { seats, ...rest } = table;
-    return { ...rest, seatsTaken: Array.isArray(seats) ? seats.length : 0 };
+    const list = Array.isArray(seats) ? seats : [];
+    const newest = list.reduce((max, s) => Math.max(max, s.joinedAt ? new Date(s.joinedAt).getTime() : 0), 0);
+    return { ...rest, seatsTaken: list.length, ...(newest ? { lastScanAt: new Date(newest) } : {}) };
 }
 
 // ── DB helpers ──────────────────────────────────────────────────────

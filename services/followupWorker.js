@@ -29,6 +29,7 @@ const Restaurant = require('../models/restaurant');
 const consent = require('./followupConsent');
 const send = require('./followupSend');
 const quota = require('./followupQuota');
+const whatsapp = require('./followupWhatsapp');
 const config = require('../config');
 const logger = require('../utils/logger');
 const { hasFeature } = require('../utils/featureAccess');
@@ -102,6 +103,8 @@ async function checkGates(row, now) {
     if (!hasFeature(restaurant, 'customerFollowup', now)) return { skip: 'FEATURE_OFF' };
     const cfg = resolveConfig(await FollowupConfig.findOne({ restaurant: rid, key: 'main' }).lean());
     if (cfg.mode !== row.channel) return { skip: 'MODE_CHANGED' };
+    // real WhatsApp: the connection must still be healthy and the template approved at send time
+    if (row.channel === 'whatsapp' && !(await whatsapp.readiness(rid, [row.templateKey])).ready) return { skip: 'WHATSAPP_NOT_READY' };
 
     const st = (await consent.getConsentStates(rid, [row.phoneHash])).get(row.phoneHash) || { status: 'not_asked' };
     if (st.status === 'suppressed') return { skip: 'SUPPRESSED' };
@@ -113,8 +116,11 @@ async function checkGates(row, now) {
         FollowupVoucher.findOne({ restaurant: rid, _id: row.voucher }).lean(),
         FollowupContact.findOne({ restaurant: rid, _id: row.contact }).lean(),
     ]);
-    if (!send.offerIsLive(offer, tz, now)) return { skip: 'OFFER_INACTIVE' };
-    if (!voucher || voucher.status !== 'issued') return { skip: 'VOUCHER_CLOSED' };
+    // AUTOMATION (first_visit thank-you): a row without an offer has no offer / voucher to check
+    if (row.offer) {
+        if (!send.offerIsLive(offer, tz, now)) return { skip: 'OFFER_INACTIVE' };
+        if (!voucher || voucher.status !== 'issued') return { skip: 'VOUCHER_CLOSED' };
+    }
     if (!contact || !contact.phoneKey || contact.phoneHash !== row.phoneHash) return { skip: 'NO_PHONE' };
 
     const win = sendWindowStatus(now, tz, cfg.quietStart, cfg.quietEnd);
@@ -162,7 +168,8 @@ async function handle(row, now) {
     const body = await send.templateBody(rid, row.templateKey);
     const variables = {
         name: String(contact.name || '').trim().split(/\s+/)[0] || 'there',
-        offer: offer.title, code: formatCode(voucher.code), valid_till: formatYmd(offer.validTo), restaurant: restaurant.name,
+        offer: offer ? offer.title : '', code: voucher ? formatCode(voucher.code) : '', valid_till: offer ? formatYmd(offer.validTo) : '', restaurant: restaurant.name,
+        ...(await require('./followupAutomation').extraVariables(rid, row)), // AUTOMATION: {review_link}
     };
     const provider = getProvider(row.channel);
     let result;

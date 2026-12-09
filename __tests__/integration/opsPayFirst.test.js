@@ -655,3 +655,21 @@ describe('"either" + kitchen screen: a round paid up-front keeps pay-first seman
         expect(await tableStatus(table)).toBe('free');
     });
 });
+
+// The customer pays the restaurant's own UPI ID: held like a counter payment, but nobody is alerted until
+// the customer says they paid.
+describe('pay-first dine-in with paymentIntent "upi"', () => {
+    test('is held from the kitchen as UPI, with no cash alert yet; the claim then flags it', async () => {
+        const { table, guest } = await atTable(H);
+        const res = await placeOrder(guest, H, table, { paymentIntent: 'upi', paymentMethod: 'upi' });
+        expect(res.status).toBe(201);
+        const o = await Order.findOne({ orderId: res.body.order.orderId }).lean();
+        expect(o).toMatchObject({ status: 'awaiting-payment', holdReason: 'counterCash', paymentMethod: 'upi' });
+        expect(o.counterPaymentRequestedAt).toBeUndefined();
+        const claim = await guest.post(`/orders/${o.orderId}/request-counter-payment`).send({ method: 'upi' });
+        expect(claim.status).toBe(200);
+        const after = await Order.findOne({ _id: o._id }).lean();
+        expect(after).toMatchObject({ status: 'awaiting-payment', paymentStatus: 'Pending', paymentMethod: 'upi' });
+        expect(after.upiClaimedAt).toBeInstanceOf(Date);
+    });
+});

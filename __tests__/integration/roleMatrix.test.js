@@ -211,6 +211,17 @@ const EXPECTED = [
     ['GET', '/followup/my-offers', CUSTOMER],
     ['POST', '/followup/outbox/run-now', adminPerm('followup'), { denyOnly: true }],
     ['POST', '/followup/mock/inbound', adminPerm('followup'), { denyOnly: true }],
+    ['GET', '/followup/whatsapp', adminPerm('followup')],
+    ['PUT', '/followup/whatsapp', OWNER, { denyOnly: true }],                  // owner only: stores the WhatsApp credentials
+    ['POST', '/followup/whatsapp/verify', OWNER, { denyOnly: true }],
+    ['DELETE', '/followup/whatsapp', OWNER, { denyOnly: true }],
+    ['POST', '/followup/templates/sync', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/templates/:key/submit', adminPerm('followup'), { denyOnly: true }],
+    ['GET', '/followup/automations', adminPerm('followup')],
+    ['PUT', '/followup/automations/:type', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/automations/:type/preview', adminPerm('followup'), { denyOnly: true }],
+    ['POST', '/followup/automations/run-now', adminPerm('followup'), { denyOnly: true }],
+    ['GET', '/followup/automations/log', adminPerm('followup')],
     ['POST', '/followup/contacts', adminPerm('followup'), { denyOnly: true }],
     ['PUT', '/followup/contacts/:key', adminPerm('followup'), { denyOnly: true }],
     ['POST', '/followup/contacts/:key/consent', adminPerm('followup'), { denyOnly: true }],
@@ -451,6 +462,9 @@ const EXPECTED = [
     ['POST', '/superadmin/signup-leads/:slug/notes', SA_FULL],
     // platform staff management (PLATFORM_STAFF_PLAN.md): owner only. The delegated
     // `platformstaff` role itself is exercised in platformStaff.test.js.
+    ['GET', '/superadmin/settings/razorpay', SA_FULL],
+    ['PUT', '/superadmin/settings/razorpay', SA_FULL, { denyOnly: true }],     // where subscription money goes
+    ['DELETE', '/superadmin/settings/razorpay', SA_FULL, { denyOnly: true }],
     ['GET', '/superadmin/platform-staff/modules', SA_FULL],
     ['GET', '/superadmin/platform-staff', SA_FULL],
     ['POST', '/superadmin/platform-staff', SA_FULL],
@@ -626,7 +640,11 @@ const EXPECTED = [
 // ─── PUBLIC allowlist: routes with NO auth guard, and why ─────────────────
 const QR = 'guest QR / customer-app flow; ownership enforced in the controller via scan token or order/user match';
 const PUBLIC = {
+    'GET /orders/upi-available': 'tells a diner whether the restaurant takes UPI (a yes/no and the payee name)',
+    'GET /orders/:id/upi-checkout': QR,
     'GET /areas': 'floor areas shown to diners when picking a table',
+    'GET /webhooks/whatsapp/:hookToken': "Meta's webhook verification handshake; the per-restaurant secret token in the URL identifies the connection (unknown token = 404)",
+    'POST /webhooks/whatsapp/:hookToken': "Meta delivery receipts and customer replies; authenticated by the X-Hub-Signature-256 HMAC with the restaurant's app secret (bad signature = 401)",
     'GET /followup/consent-text': 'public consent wording for the signup / checkout checkbox; availability (plan, tenant status) is checked in the controller',
     'POST /auth/register': 'account creation',
     'POST /auth/login': 'login',

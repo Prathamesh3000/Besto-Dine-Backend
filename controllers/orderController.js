@@ -128,6 +128,14 @@ exports.getActiveOrderByTable = (req, res) => run(res, () => orderQueryService.g
 });
 
 // Customer "Pay at Counter" request
+exports.upiAvailable = (req, res) => run(res, () => orderPaymentService.upiAvailable(req), (error) => {
+  logger.error('upiAvailable error:', { error: error.message });
+  res.status(500).json({ success: false, message: 'Failed to check UPI payment' });
+});
+exports.upiCheckout = (req, res) => run(res, () => orderPaymentService.upiCheckout(req), (error) => {
+  logger.error('upiCheckout error:', { error: error.message });
+  res.status(500).json({ success: false, message: 'Failed to prepare the UPI payment' });
+});
 exports.requestCounterPayment = (req, res) => run(res, () => orderPaymentService.requestCounterPayment(req), (error) => {
   logger.error('requestCounterPayment error:', { error: error.message });
   return res.status(500).json({ success: false, message: 'Failed to request counter payment' });

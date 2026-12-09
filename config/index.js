@@ -140,6 +140,17 @@ const config = {
         consentRetentionDaysAfterWithdrawal: int('FOLLOWUP_CONSENT_RETENTION_DAYS', 1095, { min: 0 }),
         // Switch off the 30-second outbox worker (services/followupWorker.js) on this instance.
         outboxDisabled: bool('FOLLOWUP_OUTBOX_DISABLED', false),
+        // Key that encrypts each restaurant's WhatsApp access token and app secret at rest (AES-256-GCM).
+        // 64 hex characters, or any string (hashed with SHA-256). Outside production a key derived from
+        // JWT_SECRET is used when this is empty; production without it refuses to store credentials
+        // (503 FOLLOWUP_NOT_CONFIGURED). CHANGING IT makes stored credentials unreadable: owners reconnect.
+        credentialsKey: str('FOLLOWUP_CREDENTIALS_KEY'),
+        // Base URL of the WhatsApp Business Cloud (Graph) API. Tests point it at a local fake server.
+        whatsappApiBase: str('FOLLOWUP_WHATSAPP_API_BASE', 'https://graph.facebook.com/v21.0').replace(/\/+$/, ''),
+        // Public https base of this API, used to show the owner the webhook URL. Empty = derive from the request.
+        publicApiUrl: str('FOLLOWUP_PUBLIC_API_URL', str('BACKEND_URL')).replace(/\/+$/, ''),
+        // Switch off the 15-minute automation evaluator (services/followupAutomation.js) on this instance.
+        automationDisabled: bool('FOLLOWUP_AUTOMATION_DISABLED', false),
     },
 
     sentryDsn: str('SENTRY_DSN'),

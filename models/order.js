@@ -444,6 +444,9 @@ const orderSchema = new mongoose.Schema({
   // order paid via the table drawer alert. Drives the red alert
   // banner inside the admin TablesDashboard drawer.
   counterPaymentRequestedAt: { type: Date },
+  // The customer says they paid by UPI to the restaurant's own UPI ID. A CLAIM only: nothing is marked paid
+  // until billing staff see the money and settle the order.
+  upiClaimedAt: { type: Date },
 
   // Table-move history (POST /tables/move), oldest first. Moving a party
   // only changes `table` and appends here - status, items and payment never
