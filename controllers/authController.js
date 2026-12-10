@@ -1,5 +1,6 @@
 const User = require('../models/user');
 const Otp = require('../models/otp');
+const redisCache = require('../utils/redisCache');
 const { OtpSendCounter } = require('../models/otp');
 const RefreshSession = require('../models/refreshSession');
 const Restaurant = require('../models/restaurant');
@@ -1077,25 +1078,38 @@ exports.sendOtp = async (req, res) => {
             });
         }
 
-        // Per-mobile daily cap — atomic $inc on a (mobile, day) counter.
+        // Per-mobile daily cap. Redis atomic counter first (key = HMAC of the
+        // mobile, so no phone number sits in Redis; expires with the UTC day);
+        // when Redis is unavailable (null) fall back to the MongoDB counter
+        // below, so the cap is enforced either way. A Redis restart can reset
+        // the day's count, so the worst case is 2x the cap in one day.
         const day = new Date().toISOString().slice(0, 10);
-        const counterExpiry = new Date(`${day}T00:00:00.000Z`);
-        counterExpiry.setUTCDate(counterExpiry.getUTCDate() + 2);
+        const dayEnd = new Date(`${day}T00:00:00.000Z`);
+        dayEnd.setUTCDate(dayEnd.getUTCDate() + 1);
+        const redisCount = await redisCache.incrWithExpiry(
+            `otp-send:${day}:${crypto.createHmac('sha256', otpKey()).update(`send:${cleanMobile}`).digest('hex')}`,
+            Math.ceil((dayEnd.getTime() - Date.now()) / 1000) + 3600,
+        );
         let counter;
-        try {
-            counter = await OtpSendCounter.findOneAndUpdate(
-                { mobile: cleanMobile, day },
-                { $inc: { count: 1 }, $setOnInsert: { expiresAt: counterExpiry } },
-                { upsert: true, returnDocument: 'after' },
-            );
-        } catch (e) {
-            if (e?.code !== 11000) throw e;
-            // Concurrent first send of the day — the other upsert won.
-            counter = await OtpSendCounter.findOneAndUpdate(
-                { mobile: cleanMobile, day },
-                { $inc: { count: 1 } },
-                { returnDocument: 'after' },
-            );
+        if (redisCount !== null) {
+            counter = { count: redisCount };
+        } else {
+            const counterExpiry = new Date(dayEnd.getTime() + 24 * 3600 * 1000);
+            try {
+                counter = await OtpSendCounter.findOneAndUpdate(
+                    { mobile: cleanMobile, day },
+                    { $inc: { count: 1 }, $setOnInsert: { expiresAt: counterExpiry } },
+                    { upsert: true, returnDocument: 'after' },
+                );
+            } catch (e) {
+                if (e?.code !== 11000) throw e;
+                // Concurrent first send of the day — the other upsert won.
+                counter = await OtpSendCounter.findOneAndUpdate(
+                    { mobile: cleanMobile, day },
+                    { $inc: { count: 1 } },
+                    { returnDocument: 'after' },
+                );
+            }
         }
         if (!counter || counter.count > otpDailyCap()) {
             return res.status(429).json({

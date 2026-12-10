@@ -11,6 +11,7 @@ const followupConfigSchema = new mongoose.Schema({
     dailyCap:   { type: Number, default: 200, min: 1, max: 5000 },
     perContactPerDay:   { type: Number, default: 1, min: 1, max: 3 },
     perContactPerMonth: { type: Number, default: 4, min: 1, max: 10 },
+    requirePhoneCheck:  { type: Boolean, default: true },   // counter must enter the customer's last 4 phone digits to redeem
     maxReminders:       { type: Number, default: 2, min: 0, max: 2 },
     updatedBy:  { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
 }, { timestamps: true });

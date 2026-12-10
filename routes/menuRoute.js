@@ -149,7 +149,7 @@ router.get('/trending', getTrendingItems);
 // IMPORTANT — keep /template BEFORE the /:id GET so the parser routes
 // the literal path here rather than treating "template" as an id.
 router.get('/template', protect, adminOnly, checkPermission('editMenu'), downloadMenuItemTemplate);
-router.get('/', getAllMenuItems);
+router.get('/', require('../utils/cachedRoutes').cachedMenuList(getAllMenuItems));
 router.get('/:id', validate([menuIdParam]), getMenuItem);
 router.get('/:id/customizations', validate([menuIdParam]), getItemCustomizations);
 

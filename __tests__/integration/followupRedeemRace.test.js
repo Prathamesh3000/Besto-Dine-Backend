@@ -26,7 +26,8 @@ test('Promise.all of two redeems (and of five): exactly one 200, the rest 409 AL
     };
     for (const n of [2, 5]) {
         const v = await mk();
-        const results = await Promise.all(staff.slice(0, n).map((u, i) => api(u).post(`/followup/vouchers/${v._id}/redeem`).send({ guests: i + 1, note: `T${i}` })));
+        const phoneLast4 = (await FollowupContact.findById(v.contact).lean()).phoneKey.slice(-4);
+        const results = await Promise.all(staff.slice(0, n).map((u, i) => api(u).post(`/followup/vouchers/${v._id}/redeem`).send({ guests: i + 1, note: `T${i}`, phoneLast4 })));
         const ok = results.filter((r) => r.status === 200);
         const lost = results.filter((r) => r.status === 409);
         expect(ok).toHaveLength(1);

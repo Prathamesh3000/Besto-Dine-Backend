@@ -1,6 +1,7 @@
 const express = require('express');
 const { makeLimiter } = require('../utils/rateLimitStore');
 const router = express.Router();
+const cachedRoutes = require('../utils/cachedRoutes');   // Redis response cache (utils/responseCache.js)
 
 const {
     listRestaurants,
@@ -29,14 +30,14 @@ const { listPublicBlogPosts, getPublicBlogPost } = require('../controllers/blogC
 router.get('/restaurants', validate([
     query('q').optional().isString().withMessage('q must be text'),
     query('limit').optional().isInt({ min: 1, max: 1000 }).withMessage('limit must be a positive number'),
-]), listRestaurants);
-router.get('/restaurants/:slug',            getRestaurantBySlug);
+]), cachedRoutes.cachedRestaurantDirectory(listRestaurants));
+router.get('/restaurants/:slug',            cachedRoutes.cachedRestaurantProfile(getRestaurantBySlug));
 // Phase 6 step 5 — public list of a tenant's active branches so the
 // customer can pick a physical location after picking the tenant.
-router.get('/restaurants/:slug/branches',   getRestaurantBranches);
+router.get('/restaurants/:slug/branches',   cachedRoutes.cachedRestaurantBranches(getRestaurantBranches));
 // Per-restaurant landing page (/<restaurantSlug>[/<branchSlug>]) —
 // public-safe profile, hours, featured dishes, branches, CTAs.
-router.get('/restaurants/:slug/landing',    getRestaurantLanding);
+router.get('/restaurants/:slug/landing',    cachedRoutes.cachedRestaurantLanding(getRestaurantLanding));
 
 // Single round-trip first-paint bundle for the customer menu page.
 // Returns categories + menu + combos + settings + promotions + coupons

@@ -32,6 +32,14 @@ const LOGIN_IP_EMAIL_LIMIT = 300;   // failed logins per (ip, email) / 15 min
 const LOGIN_IP_LIMIT = 1000;        // failed logins per ip (any email) / 15 min
 const AUTH_IP_LIMIT = 50;           // failed register / otp / change-password per ip / 15 min
 const FORGOT_IP_LIMIT = 30;         // forgot-password requests per ip / 15 min (always 200 → all count)
+// Unlike the limiters above these count EVERY request, successes included:
+// a successful send-otp costs an SMS and a successful register creates an
+// account, so "only failures count" would leave both free to spam. The
+// defaults are far above what one venue's shared Wi-Fi produces; the real
+// per-number caps (3 / 5 min, 10 / day) live in authController.sendOtp.
+const envInt = (name, def) => { const n = Number(process.env[name]); return Number.isInteger(n) && n > 0 ? n : def; };
+const otpSendIpLimit = () => envInt('OTP_SEND_IP_LIMIT', 60);     // send-otp per ip / 15 min
+const registerIpLimit = () => envInt('REGISTER_IP_LIMIT', 30);    // register per ip / 15 min
 
 /** sha256 of the normalised email (hex). Never the email itself. */
 function emailHash(email) {
@@ -76,7 +84,23 @@ function createAuthLimiters() {
         standardHeaders: true,
         legacyHeaders: false,
     });
-    return { loginLimiter, loginIpBackstop, authLimiter };
+    const otpSendLimiter = makeLimiter({
+        name: 'auth-otp-send',
+        windowMs: WINDOW_MS,
+        limit: otpSendIpLimit,
+        message: MESSAGE,
+        standardHeaders: true,
+        legacyHeaders: false,
+    });
+    const registerIpLimiter = makeLimiter({
+        name: 'auth-register-ip',
+        windowMs: WINDOW_MS,
+        limit: registerIpLimit,
+        message: MESSAGE,
+        standardHeaders: true,
+        legacyHeaders: false,
+    });
+    return { loginLimiter, loginIpBackstop, authLimiter, otpSendLimiter, registerIpLimiter };
 }
 
 module.exports = {
@@ -88,4 +112,6 @@ module.exports = {
     LOGIN_IP_LIMIT,
     AUTH_IP_LIMIT,
     FORGOT_IP_LIMIT,
+    otpSendIpLimit,
+    registerIpLimit,
 };

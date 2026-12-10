@@ -14,6 +14,7 @@ const Restaurant = req_('models/restaurant');
 const FollowupVoucher = req_('models/followupVoucher');
 const FollowupOffer = req_('models/followupOffer');
 const FollowupContact = req_('models/followupContact');
+const FollowupConfig = req_('models/followupConfig');
 const FollowupLookupGuard = req_('models/followupLookupGuard');
 const MessageOutbox = req_('models/messageOutbox');
 const TenantAudit = req_('models/tenantAudit');
@@ -36,7 +37,13 @@ async function mkVoucher(t, offer, { name = 'Asha Rao', status = 'issued', code 
     return { v, c, code };
 }
 const lookup = (u, code) => api(u).post('/followup/vouchers/lookup').send({ code });
-const redeem = (u, id, body = { guests: 2 }) => api(u).post(`/followup/vouchers/${id}/redeem`).send(body);
+const last4For = async (id) => {
+    if (!/^[a-f0-9]{24}$/i.test(String(id))) return undefined;
+    const v = await FollowupVoucher.findById(id).lean();
+    const c = v && await FollowupContact.findById(v.contact).lean();
+    return c ? c.phoneKey.slice(-4) : undefined;
+};
+const redeem = async (u, id, body = { guests: 2 }) => api(u).post(`/followup/vouchers/${id}/redeem`).send({ phoneLast4: await last4For(id), ...body });
 
 beforeAll(async () => {
     A = await seedTenant({ label: 'frA' });
@@ -69,7 +76,7 @@ describe('lookup', () => {
         const blob = JSON.stringify(res.body);
         expect(blob).not.toContain(c.phoneKey.replace('+91', ''));
         expect(blob).not.toContain(c.phoneHash);
-        expect(blob).not.toContain('Rao');
+        expect(res.body.voucher.customer.name).toBe('Asha Rao'); // full name is shown at the counter so staff can greet and verify
         expect(JSON.stringify(await FollowupVoucher.findById(v._id).lean())).toBe(before);
     });
 
@@ -271,6 +278,55 @@ describe('redeem', () => {
         const { v } = await mkVoucher(A, offer);
         await redeem(mgr, v._id);
         expect(await TenantAudit.countDocuments({ restaurant: A.restaurant._id, action: 'followup.voucher_redeemed', entityId: String(v._id) })).toBe(0);
+    });
+});
+
+describe('customer-specific redemption (phone check)', () => {
+    test('lookup shows the full customer name and history but never the phone', async () => {
+        const offer = await kit.makeOffer(A);
+        const { code, c } = await mkVoucher(A, offer, { name: 'Zainab Khan' });
+        const res = await lookup(A.users.admin, code);
+        expect(res.body.voucher.customer).toMatchObject({ firstName: 'Zainab', name: 'Zainab Khan', redeemedBefore: 0, lastDigitsRequired: true });
+        const blob = JSON.stringify(res.body);
+        expect(blob).not.toContain(c.phoneKey.slice(-4) + '"');
+        expect(blob).not.toContain(c.phoneKey);
+    });
+    test('redeem without the digits is refused and the code stays usable', async () => {
+        const offer = await kit.makeOffer(A);
+        const { v } = await mkVoucher(A, offer);
+        const res = await api(mgr).post(`/followup/vouchers/${v._id}/redeem`).send({ guests: 2 });
+        expect(res.status).toBe(400);
+        expect(res.body.code).toBe('PHONE_CHECK_REQUIRED');
+        expect((await FollowupVoucher.findById(v._id).lean()).status).toBe('issued');
+    });
+    test('wrong digits (someone else holding the code) are refused with 403 and nothing is consumed', async () => {
+        const offer = await kit.makeOffer(A);
+        const { v, c } = await mkVoucher(A, offer);
+        const wrong = c.phoneKey.slice(-4) === '0000' ? '1111' : '0000';
+        const res = await api(mgr).post(`/followup/vouchers/${v._id}/redeem`).send({ guests: 2, phoneLast4: wrong });
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('PHONE_MISMATCH');
+        expect((await FollowupVoucher.findById(v._id).lean()).status).toBe('issued');
+    });
+    test('malformed digits are a 400', async () => {
+        const offer = await kit.makeOffer(A);
+        const { v } = await mkVoucher(A, offer);
+        for (const bad of ['12', 'abcd', 12345, '12 34']) {
+            const res = await api(mgr).post(`/followup/vouchers/${v._id}/redeem`).send({ guests: 2, phoneLast4: bad });
+            expect(res.status).toBe(400);
+            expect(res.body.code).toBe('INVALID_PHONE_CHECK');
+        }
+    });
+    test('the owner can switch the check off in the follow-up config', async () => {
+        const offer = await kit.makeOffer(A);
+        const { v } = await mkVoucher(A, offer);
+        await FollowupConfig.updateOne({ restaurant: A.restaurant._id, key: 'main' }, { $set: { requirePhoneCheck: false } }, { upsert: true });
+        try {
+            const res = await api(mgr).post(`/followup/vouchers/${v._id}/redeem`).send({ guests: 2 });
+            expect(res.status).toBe(200);
+        } finally {
+            await FollowupConfig.updateOne({ restaurant: A.restaurant._id, key: 'main' }, { $set: { requirePhoneCheck: true } });
+        }
     });
 });
 

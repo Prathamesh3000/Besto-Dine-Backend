@@ -106,6 +106,7 @@ branchSchema.index({ restaurant: 1, slug: 1 }, { unique: true });
 branchSchema.index({ restaurant: 1, isActive: -1, sortOrder: 1, createdAt: -1 });
 
 // BUGS_REPORT #30 — auto-scope queries to the request tenant (utils/tenantScopePlugin.js).
-branchSchema.plugin(require('../utils/tenantScopePlugin'));
+branchSchema.plugin(require('../utils/tenantScopePlugin'));
+branchSchema.plugin(require('../utils/menuBundleCache').plugin, {});
 
 module.exports = mongoose.model('Branch', branchSchema);

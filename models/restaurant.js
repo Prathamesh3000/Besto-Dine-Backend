@@ -612,4 +612,11 @@ restaurantSchema.methods.getLimit = function (key) {
     return typeof value === 'number' ? value : 0;
 };
 
+// Redis read-through cache of the per-request tenant lookup (see
+// utils/authCaches.js). Every Mongoose write drops the cached copy, so plan
+// changes, suspensions and trial locks apply on the very next request.
+restaurantSchema.plugin(require('./../utils/authCaches').restaurantCache.plugin);
+// The public menu bundle carries the tenant's name/logo/plan features/operations.
+restaurantSchema.plugin(require('./../utils/menuBundleCache').plugin, {});
+
 module.exports = mongoose.model('Restaurant', restaurantSchema);

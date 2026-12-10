@@ -3,6 +3,7 @@ const User = require('../models/user');
 const logger = require('../utils/logger');
 const { isPlainId } = require('../utils/tenantRefs');
 const { updateContext } = require('../utils/requestContext');
+const { userCache } = require('../utils/authCaches');
 
 // DB error names that indicate a connectivity problem, not an auth problem
 const DB_ERRORS = new Set(['MongoServerSelectionError', 'MongoNetworkError', 'MongoNetworkTimeoutError']);
@@ -96,7 +97,9 @@ async function loadUserForToken(decoded) {
     // The id claim must be a plain ObjectId string: an object such as
     // {"$ne":null} would otherwise be passed to Mongo as a query operator.
     if (!isPlainId(decoded && decoded.id)) return null;
-    const user = await User.findById(decoded.id).select('-password');
+    // Redis-cached when REDIS_URL is set (utils/authCaches); otherwise the
+    // plain query. Either way a real Mongoose document without the hash.
+    const user = await userCache.getById(decoded.id);
     if (!user) return null;
     const tokenTv = Number(decoded.tv) || 0;
     const userTv = Number(user.tokenVersion) || 0;

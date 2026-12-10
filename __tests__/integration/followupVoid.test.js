@@ -30,7 +30,13 @@ async function mkVoucher(t, offer, over = {}) {
     return { v, c, code };
 }
 const lookup = (u, code) => api(u).post('/followup/vouchers/lookup').send({ code });
-const redeem = (u, id, body = { guests: 2, note: 'Table 5' }) => api(u).post(`/followup/vouchers/${id}/redeem`).send(body);
+const last4For = async (id) => {
+    if (!/^[a-f0-9]{24}$/i.test(String(id))) return undefined;
+    const v = await FollowupVoucher.findById(id).lean();
+    const c = v && await FollowupContact.findById(v.contact).lean();
+    return c ? c.phoneKey.slice(-4) : undefined;
+};
+const redeem = async (u, id, body = { guests: 2, note: 'Table 5' }) => api(u).post(`/followup/vouchers/${id}/redeem`).send({ phoneLast4: await last4For(id), ...body });
 const voidIt = (u, id, reason = 'Entered by mistake') => api(u).post(`/followup/vouchers/${id}/void`).send(reason === undefined ? {} : { reason });
 const fresh = (id) => FollowupVoucher.findById(id).lean();
 

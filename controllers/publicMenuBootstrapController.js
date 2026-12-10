@@ -59,7 +59,7 @@ exports.operationsBranchFor = operationsBranchFor;
 
 const { isTrialLocked } = require('../utils/trialLock');
 
-exports.getMenuBootstrap = async (req, res) => {
+const computeMenuBootstrap = async (req, res) => {
     try {
         const slug = String(req.query.slug || '').trim().toLowerCase();
         const branchId = String(req.query.branch || '').trim();
@@ -354,4 +354,67 @@ exports.getMenuBootstrap = async (req, res) => {
         logger.error('public.menu-bootstrap error: ' + err.message);
         return res.status(500).json({ success: false, message: 'Failed to load menu bundle' });
     }
+};
+
+// ── Redis read-through (utils/menuBundleCache.js) ─────────────────────
+// The bundle is the same for every customer of one (slug, branch, kiosk,
+// limit), so the finished response is cached. computeMenuBootstrap above is
+// unchanged; it is run against a capture object instead of the real response.
+const redisCache = require('../utils/redisCache');
+const menuBundleCache = require('../utils/menuBundleCache');
+
+function captureResponse() {
+    const cap = { code: 200, headers: {}, body: undefined };
+    cap.status = (c) => { cap.code = c; return cap; };
+    cap.json = (b) => { cap.body = b; return cap; };
+    cap.set = (k, v) => { cap.headers[k] = v; return cap; };
+    return cap;
+}
+
+function sendCaptured(res, cap) {
+    for (const [k, v] of Object.entries(cap.headers)) res.set(k, v);
+    return res.status(cap.code).json(cap.body);
+}
+
+exports.getMenuBootstrap = async (req, res) => {
+    const slug = String(req.query.slug || '').trim().toLowerCase();
+    if (!slug || !redisCache.enabled()) return computeMenuBootstrap(req, res);
+
+    const rawBranch = String(req.query.branch || '').trim();
+    const branchAsked = mongoose.isValidObjectId(rawBranch);
+    const key = menuBundleCache.keyFor({
+        slug,
+        branch: branchAsked ? rawBranch : '',
+        kiosk: req.query.kiosk === 'true',
+        limit: Math.min(parseInt(req.query.limit) || 500, 1000),
+    });
+
+    let own = null;                 // set only when THIS request ran the load
+    let body = null;
+    try {
+        body = await redisCache.remember(key, menuBundleCache.ttlS(), async () => {
+            own = captureResponse();
+            await computeMenuBootstrap(req, own);
+            // Cache only a complete, successful bundle; and, for a branch
+            // that was asked for but does not exist, nothing (keeps made-up
+            // branch ids from filling Redis).
+            const ok = own.code === 200 && own.body && own.body.success === true && !own.body._errors
+                && (!branchAsked || (own.body.data && own.body.data.branch));
+            // Store exactly what the client receives (plain JSON: undefined
+            // fields dropped, ids as strings, dates as ISO strings) so a hit
+            // is byte-for-byte what a miss returns.
+            return ok ? JSON.parse(JSON.stringify(own.body)) : null;
+        });
+    } catch (err) {
+        logger.warn('public.menu-bootstrap cache path failed: ' + err.message);
+        body = null;
+    }
+
+    if (body) {
+        res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+        res.set('Vary', 'Accept-Encoding');
+        return res.status(200).json(body);
+    }
+    if (!own) { own = captureResponse(); await computeMenuBootstrap(req, own); }
+    return sendCaptured(res, own);
 };

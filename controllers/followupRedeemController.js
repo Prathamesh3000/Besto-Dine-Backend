@@ -8,6 +8,7 @@
 const FollowupVoucher = require('../models/followupVoucher');
 const FollowupOffer = require('../models/followupOffer');
 const FollowupContact = require('../models/followupContact');
+const FollowupConfig = require('../models/followupConfig');
 const User = require('../models/user');
 const asyncHandler = require('../utils/asyncHandler');
 const { tenantId } = require('../utils/tenantScope');
@@ -41,11 +42,21 @@ const userName = async (restaurant, id) => {
     return u || { name: '' };
 };
 
+// Identity check is on unless the restaurant switched it off in the follow-up config.
+const phoneCheckOn = async (restaurant) => {
+    const cfg = await FollowupConfig.findOne({ restaurant: restaurant, key: 'main' }).select('requirePhoneCheck').lean();
+    return !cfg || cfg.requirePhoneCheck !== false;
+};
+
 async function fullJson(restaurant, voucher, tz, forcedState) {
     const { offer, contact } = await R.loadContext(restaurant, voucher);
     if (!offer) throw R.NOT_FOUND();
     const state = forcedState || R.evaluate(voucher, offer, R.todayIn(tz));
-    return { json: R.voucherJson(voucher, offer, contact, state, await userName(restaurant, voucher.redeemedBy)), offer, state };
+    const [redeemedBefore, lastDigitsRequired] = await Promise.all([
+        FollowupVoucher.countDocuments({ restaurant: restaurant, contact: voucher.contact, status: 'redeemed' }),
+        phoneCheckOn(restaurant),
+    ]);
+    return { json: R.voucherJson(voucher, offer, contact, state, await userName(restaurant, voucher.redeemedBy), { redeemedBefore, lastDigitsRequired }), offer, state };
 }
 
 // @route POST /api/v1/followup/vouchers/lookup
@@ -74,7 +85,12 @@ function parseRedeemBody(body) {
         note = b.note.trim();
         if (note.length > 120) throw new R.RedeemError(400, 'INVALID_NOTE', 'The note is too long (120 characters at most)');
     }
-    return { guests: g, note };
+    let phoneLast4 = '';
+    if (b.phoneLast4 !== undefined && b.phoneLast4 !== null) {
+        if (typeof b.phoneLast4 !== 'string' || !/^\d{4}$/.test(b.phoneLast4.trim())) throw new R.RedeemError(400, 'INVALID_PHONE_CHECK', 'Enter the last 4 digits of the mobile number');
+        phoneLast4 = b.phoneLast4.trim();
+    }
+    return { guests: g, note, phoneLast4 };
 }
 
 // @route POST /api/v1/followup/vouchers/:id/redeem
@@ -91,7 +107,7 @@ exports.redeem = h(async (req, res) => {
         await R.recordMiss(restaurant, { user: req.user._id, ip: req.ip });
         throw R.NOT_FOUND();
     }
-    const { guests, note } = parseRedeemBody(req.body);
+    const { guests, note, phoneLast4 } = parseRedeemBody(req.body);
     const { offer, contact } = await R.loadContext(restaurant, voucher);
     if (!offer) throw R.NOT_FOUND();
 
@@ -109,6 +125,17 @@ exports.redeem = h(async (req, res) => {
     await refuse(voucher);
     const min = (offer.terms && offer.terms.minGuests) || 0;
     if (guests < min) throw new R.RedeemError(409, 'MIN_GUESTS', `This offer needs at least ${min} guest${min === 1 ? '' : 's'}`);
+
+    // Customer-specific: the code only works for the person it was issued to. The counter asks them for the
+    // last 4 digits of their mobile; wrong guesses count against the same lookup rate limit as unknown codes.
+    if (await phoneCheckOn(restaurant)) {
+        if (!phoneLast4) throw new R.RedeemError(400, 'PHONE_CHECK_REQUIRED', 'Ask the customer for the last 4 digits of their mobile number');
+        const last4 = String((contact && contact.phoneKey) || '').slice(-4);
+        if (!last4 || phoneLast4 !== last4) {
+            await R.recordMiss(restaurant, { user: req.user._id, ip: req.ip });
+            throw new R.RedeemError(403, 'PHONE_MISMATCH', 'Those digits do not match this customer. This offer is only for the customer it was sent to');
+        }
+    }
 
     // One atomic write: only one of two concurrent staff flips status issued -> redeemed.
     const won = await FollowupVoucher.findOneAndUpdate(

@@ -92,5 +92,6 @@ categorySchema.index({ name: 1, restaurant: 1, branch: 1 }, { unique: true });
 
 // BUGS_REPORT #30 — auto-scope queries to the request tenant (utils/tenantScopePlugin.js).
 categorySchema.plugin(require('../utils/tenantScopePlugin'));
+categorySchema.plugin(require('../utils/menuBundleCache').plugin, {});
 
 module.exports = mongoose.model('Category', categorySchema);

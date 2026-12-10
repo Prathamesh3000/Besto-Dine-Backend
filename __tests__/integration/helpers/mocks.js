@@ -17,6 +17,9 @@
 jest.mock('razorpay', () => require('./razorpayMock').Razorpay);
 
 jest.mock('../../../utils/rateLimitStore', () => {
+    // Opt-in: a suite that is ABOUT rate limiting sets TEST_REAL_RATE_LIMIT=1
+    // (before requiring the app) and gets the real limiters (in-memory store).
+    if (process.env.TEST_REAL_RATE_LIMIT === '1') return jest.requireActual('../../../utils/rateLimitStore');
     const passThrough = (req, res, next) => next();
     return {
         makeLimiter: () => passThrough,
@@ -49,3 +52,13 @@ jest.mock('../../../utils/logger', () => {
     };
     return logger;
 });
+
+// Opt-in: run ANY integration suite with the Redis user/restaurant cache ON
+// (backed by an in-memory fake), to prove the cache changes no behaviour:
+//   TEST_FAKE_REDIS_CACHE=1 node tools/run-suite.js <dir> __tests__/integration/x.test.js
+// Off by default, so the normal run is unchanged. redisAuthCache.test.js
+// manages its own fake and does not need this.
+if (process.env.TEST_FAKE_REDIS_CACHE === '1') {
+    // eslint-disable-next-line global-require
+    require('../../../utils/redisCache')._setClientForTests(new (require('./fakeRedis').FakeRedis)());
+}

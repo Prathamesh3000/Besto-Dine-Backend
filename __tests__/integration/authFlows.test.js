@@ -930,15 +930,20 @@ describe('POST /auth/google', () => {
 // ─── OTP daily cap ────────────────────────────────────────────────────
 
 describe('send-otp daily cap', () => {
-    test('the per-mobile daily counter refuses sends past OTP_DAILY_SEND_CAP (default 10)', async () => {
-        const { OtpSendCounter } = require(path.join(BACKEND, 'models/otp'));
-        const mobile = freshMobile();
-        const day = new Date().toISOString().slice(0, 10);
-        await OtpSendCounter.create({ mobile, day, count: 10, expiresAt: new Date(Date.now() + 2 * 86400000) });
-        const res = await post('/auth/send-otp', { mobile });
-        expect(res.status).toBe(429);
-        expect(res.body.code).toBe('OTP_DAILY_LIMIT');
-        expect(await Otp.countDocuments({ mobile })).toBe(0);
+    // Store-agnostic (Redis counter or the MongoDB one): the cap itself is what matters.
+    // Seeded-Mongo-counter and Redis-outage behaviour: integration/redisOtpCounter.test.js.
+    test('the per-mobile daily counter refuses sends past OTP_DAILY_SEND_CAP', async () => {
+        process.env.OTP_DAILY_SEND_CAP = '1';
+        try {
+            const mobile = freshMobile();
+            expect((await post('/auth/send-otp', { mobile })).status).toBe(200);
+            const res = await post('/auth/send-otp', { mobile });
+            expect(res.status).toBe(429);
+            expect(res.body.code).toBe('OTP_DAILY_LIMIT');
+            expect(await Otp.countDocuments({ mobile })).toBe(1);
+        } finally {
+            delete process.env.OTP_DAILY_SEND_CAP;
+        }
     });
 });
 

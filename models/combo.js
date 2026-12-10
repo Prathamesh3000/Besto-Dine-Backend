@@ -152,7 +152,8 @@ comboSchema.index({ price: 1 });
 comboSchema.index({ vegType: 1, status: 1 });
 
 // BUGS_REPORT #30 — auto-scope queries to the request tenant (utils/tenantScopePlugin.js).
-comboSchema.plugin(require('../utils/tenantScopePlugin'));
+comboSchema.plugin(require('../utils/tenantScopePlugin'));
+comboSchema.plugin(require('../utils/menuBundleCache').plugin, {});
 
 const Combo = mongoose.model('Combo', comboSchema);
 

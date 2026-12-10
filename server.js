@@ -310,6 +310,7 @@ async function gracefulShutdown(signal) {
         await scheduler.stopAll({ timeoutMs: Math.max(1000, SHUTDOWN_TIMEOUT_MS - 8000) });
         await socketUtil.close();
         await require('./utils/rateLimitStore').close();
+        await require('./utils/redisCache').close();
         // In-flight HTTP requests get a short window to finish.
         await Promise.race([httpClosed, new Promise((r) => setTimeout(r, 5000).unref())]);
         if (typeof server.closeAllConnections === 'function') server.closeAllConnections();

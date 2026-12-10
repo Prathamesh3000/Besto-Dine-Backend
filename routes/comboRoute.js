@@ -46,7 +46,7 @@ router.post(
 );
 
 router.route('/')
-    .get(getCombos)
+    .get(require('../utils/cachedRoutes').cachedComboList(getCombos))
     .post(protect, adminOnly, checkPermission('editMenu'), ov.comboCreate, createCombo);
 
 router.route('/:id')

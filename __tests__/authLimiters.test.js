@@ -132,3 +132,42 @@ describe('through express-rate-limit', () => {
         expect((await post(app, '/register', '203.0.113.10', { password: 'right' })).status).toBe(200);
     });
 });
+
+describe('otpSendLimiter / registerIpLimiter (count EVERY request, successes included)', () => {
+    const { otpSendIpLimit, registerIpLimit } = require('../utils/authLimiters');
+    const appWith = (mw) => {
+        const app = express();
+        app.set('trust proxy', true);
+        app.post('/x', mw, (req, res) => res.status(200).json({ ok: true }));   // every request SUCCEEDS
+        return app;
+    };
+    afterEach(() => { delete process.env.OTP_SEND_IP_LIMIT; delete process.env.REGISTER_IP_LIMIT; });
+
+    test('defaults: 60 sends and 30 registrations per ip / 15 min; junk env falls back', () => {
+        expect(otpSendIpLimit()).toBe(60);
+        expect(registerIpLimit()).toBe(30);
+        process.env.OTP_SEND_IP_LIMIT = '7';
+        process.env.REGISTER_IP_LIMIT = 'abc';
+        expect(otpSendIpLimit()).toBe(7);
+        expect(registerIpLimit()).toBe(30);
+    });
+
+    test('successful requests count: limit+1th is 429 (unlike authLimiter, which skips successes)', async () => {
+        process.env.OTP_SEND_IP_LIMIT = '3';
+        const { otpSendLimiter } = createAuthLimiters();
+        const app = appWith(otpSendLimiter);
+        for (let i = 0; i < 3; i += 1) expect((await request(app).post('/x').set('X-Forwarded-For', '203.0.113.50')).status).toBe(200);
+        const r = await request(app).post('/x').set('X-Forwarded-For', '203.0.113.50');
+        expect(r.status).toBe(429);
+        expect(r.body.message).toMatch(/Too many attempts/);
+        expect((await request(app).post('/x').set('X-Forwarded-For', '203.0.113.51')).status).toBe(200);
+    });
+
+    test('register limiter counts successes per ip too', async () => {
+        process.env.REGISTER_IP_LIMIT = '2';
+        const { registerIpLimiter } = createAuthLimiters();
+        const app = appWith(registerIpLimiter);
+        for (let i = 0; i < 2; i += 1) expect((await request(app).post('/x').set('X-Forwarded-For', '203.0.113.60')).status).toBe(200);
+        expect((await request(app).post('/x').set('X-Forwarded-For', '203.0.113.60')).status).toBe(429);
+    });
+});

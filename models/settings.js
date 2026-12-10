@@ -295,5 +295,6 @@ settingsSchema.index({ restaurant: 1, branch: 1 }, { unique: true });
 
 // BUGS_REPORT #30 — auto-scope queries to the request tenant (utils/tenantScopePlugin.js).
 settingsSchema.plugin(require('../utils/tenantScopePlugin'));
+settingsSchema.plugin(require('../utils/menuBundleCache').plugin, { relevant: ['general', 'taxes', 'operatingHours', 'reservation', 'delivery', 'landingPage'] });
 
 module.exports = mongoose.model('Settings', settingsSchema);

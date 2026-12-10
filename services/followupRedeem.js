@@ -84,7 +84,7 @@ const todayIn = (tz) => businessDateOf(new Date(Date.now()), tz);
 async function loadContext(restaurantId, voucher) {
     const [offer, contact] = await Promise.all([
         FollowupOffer.findOne({ _id: voucher.offer, restaurant: restaurantId }).lean(),
-        FollowupContact.findOne({ _id: voucher.contact, restaurant: restaurantId }).select('name').lean(),
+        FollowupContact.findOne({ _id: voucher.contact, restaurant: restaurantId }).select('name phoneKey createdAt').lean(),
     ]);
     return { offer, contact };
 }
@@ -94,7 +94,7 @@ const firstName = (contact) => {
     return w || 'Customer';
 };
 
-function voucherJson(voucher, offer, contact, state, redeemer) {
+function voucherJson(voucher, offer, contact, state, redeemer, extras) {
     const terms = offer.terms || {};
     const refusal = refusalFor(state, offer);
     return {
@@ -104,7 +104,15 @@ function voucherJson(voucher, offer, contact, state, redeemer) {
             validFrom: offer.validFrom, validTo: offer.validTo,
             terms: { minGuests: terms.minGuests || 0, daysOfWeek: [...(terms.daysOfWeek || [])], note: terms.note || '' },
         },
-        customer: { firstName: firstName(contact) },
+        // The phone itself never leaves the server: the counter proves identity by typing the last four digits
+        // (checked in the redeem controller), so a code forwarded to someone else is useless to them.
+        customer: {
+            firstName: firstName(contact),
+            name: (contact && typeof contact.name === 'string' && contact.name.trim()) || 'Customer',
+            since: (contact && contact.createdAt) || null,
+            redeemedBefore: (extras && extras.redeemedBefore) || 0,
+            lastDigitsRequired: !extras || extras.lastDigitsRequired !== false,
+        },
         issuedAt: voucher.issuedAt, redeemedAt: voucher.redeemedAt || null,
         redeemedBy: voucher.redeemedBy ? { name: (redeemer && redeemer.name) || '' } : null,
         guests: voucher.guests == null ? null : voucher.guests, note: voucher.billRef || null,

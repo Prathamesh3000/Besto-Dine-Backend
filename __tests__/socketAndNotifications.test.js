@@ -827,7 +827,7 @@ describe('orderNotifications', () => {
                 // tableId lets the admin's "Settle cash" CTA open the table drawer (QA 2026-10).
                 const fixtureTable = order().table;
                 expect(c.payload).toEqual({
-                    orderId: 'ORD-9', amount: 412.75, table: 'Table T5',
+                    orderId: 'ORD-9', amount: 412.75, method: 'cash', table: 'Table T5',
                     tableId: fixtureTable ? String(fixtureTable) : null,
                 });
             }

@@ -31,7 +31,7 @@ const categoryBodyRules = [
 ];
 
 router.route('/')
-    .get(getCategories)
+    .get(require('../utils/cachedRoutes').cachedCategoryList(getCategories))
     .post(protect, adminOnly, checkPermission('editMenu'), validate(categoryBodyRules), createCategory);
 
 router.put('/reorder', protect, adminOnly, checkPermission('editMenu'), validate([

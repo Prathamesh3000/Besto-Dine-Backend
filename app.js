@@ -267,17 +267,21 @@ function createApp({ isShuttingDown = () => false } = {}) {
     // brute-force stop is the per-ACCOUNT lock in authController.login
     // (utils/loginAttempts.js — 10 fails / 15 min, auto-expiring).
     const { createAuthLimiters } = require('./utils/authLimiters');
-    const { loginLimiter, loginIpBackstop, authLimiter } = createAuthLimiters();
+    const { loginLimiter, loginIpBackstop, authLimiter, otpSendLimiter, registerIpLimiter } = createAuthLimiters();
     app.use('/api/v1/auth/login', loginIpBackstop, loginLimiter);
-    app.use('/api/v1/auth/register', authLimiter);
-    app.use('/api/v1/auth/send-otp', authLimiter);
+    app.use('/api/v1/auth/register', registerIpLimiter, authLimiter);
+    app.use('/api/v1/auth/send-otp', otpSendLimiter, authLimiter);
     app.use('/api/v1/auth/verify-otp', authLimiter);
     app.use('/api/v1/auth/change-password', authLimiter);
 
+    // Per-IP ceiling for everyone (it runs before the caller is known). 600/min
+    // (API_IP_RATE_LIMIT) so one venue's shared Wi-Fi / NAT is not throttled;
+    // logged-in users and table guests are ALSO capped individually by
+    // utils/identityLimiter.js (mounted below, after authentication).
     const apiLimiter = makeLimiter({
         name: 'api',
         windowMs: 60 * 1000,
-        max: 200,
+        limit: () => { const n = Number(process.env.API_IP_RATE_LIMIT); return Number.isInteger(n) && n > 0 ? n : 600; },
         message: { success: false, message: 'Too many requests. Please slow down.' },
         standardHeaders: true,
         legacyHeaders: false,
@@ -307,6 +311,7 @@ function createApp({ isShuttingDown = () => false } = {}) {
     v1.use(require('./services/platformRazorpay').refreshMiddleware); // subscription billing keys (cached 30s)
     v1.use(attachTenant);
     v1.use(require('./middlewares/tableSessionGuard'));   // revoked table scan sessions -> 401 TABLE_SESSION_ENDED
+    v1.use(require('./utils/identityLimiter').createIdentityLimiter());   // per-user / per-table-guest budget (after auth)
     // CRIT-05 — enforce mustChangePassword server-side. Runs after
     // optionalAuth so req.user is available, before any controller.
     v1.use(requirePasswordCurrent);

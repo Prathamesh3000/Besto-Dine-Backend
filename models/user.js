@@ -471,6 +471,10 @@ userSchema.methods.comparePassword = async function (candidatePassword) {
 // and are unaffected. See utils/tenantScopePlugin.js and docs/tenant-isolation.md.
 userSchema.plugin(require('../utils/tenantScopePlugin'), { allowNull: true });
 
+// Redis read-through cache of the per-request user lookup: every write made
+// through Mongoose drops the cached copy (utils/authCaches, utils/modelCache).
+userSchema.plugin(require('../utils/authCaches').userCache.plugin);
+
 const User = mongoose.model('User', userSchema);
 
 module.exports = User;

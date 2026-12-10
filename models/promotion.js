@@ -71,6 +71,7 @@ promotionSchema.virtual('isValid').get(function() {
 });
 
 // BUGS_REPORT #30 — auto-scope queries to the request tenant (utils/tenantScopePlugin.js).
-promotionSchema.plugin(require('../utils/tenantScopePlugin'));
+promotionSchema.plugin(require('../utils/tenantScopePlugin'));
+promotionSchema.plugin(require('../utils/menuBundleCache').plugin, {});
 
 module.exports = mongoose.model('Promotion', promotionSchema);

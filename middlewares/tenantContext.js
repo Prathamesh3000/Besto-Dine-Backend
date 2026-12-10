@@ -4,6 +4,7 @@ const Branch = require('../models/branch');
 const logger = require('../utils/logger');
 const { isTrialLocked, trialState, trialVerdict, v1PathOf } = require('../utils/trialLock');
 const cacheBus = require('../utils/cacheBus');
+const { restaurantCache } = require('../utils/authCaches');
 const {
     getContext,
     runWithContext,
@@ -371,7 +372,7 @@ async function resolveBySlug(slug) {
     if (!SLUG_REGEX.test(slug)) return null;
     const cached = getCached(slug);
     if (cached) {
-        const r = await Restaurant.findById(cached);
+        const r = await restaurantCache.getById(cached);
         // Validate on hit: the slug may have been re-assigned to another tenant.
         if (r && r.slug === slug) return r;
         slugCache.delete(slug);
@@ -556,7 +557,7 @@ const attachTenant = async (req, res, next) => {
             if (req.user?.restaurant && req.user.role !== 'superadmin'
                 && (p === '/auth' || p.startsWith('/auth/'))
                 && !AUTH_STAFF_SAFE_PATHS.has(p.replace(/\/+$/, ''))) {
-                const own = await Restaurant.findById(req.user.restaurant);
+                const own = await restaurantCache.getById(req.user.restaurant);
                 if (own && !ensureNotLocked(own, res, req)) return;
             }
             req.restaurant = null;
@@ -573,7 +574,7 @@ const attachTenant = async (req, res, next) => {
 
         // 1. Staff user with explicit tenant link.
         if (req.user?.restaurant) {
-            const r = await Restaurant.findById(req.user.restaurant);
+            const r = await restaurantCache.getById(req.user.restaurant);
             if (!r) {
                 logger.warn(`attachTenant: user ${req.user._id} references missing restaurant ${req.user.restaurant}`);
                 return res.status(403).json({

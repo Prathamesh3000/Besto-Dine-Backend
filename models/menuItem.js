@@ -239,6 +239,7 @@ menuItemSchema.index({ name: 'text', description: 'text' }, { weights: { name: 1
 
 // BUGS_REPORT #30 — auto-scope queries to the request tenant (utils/tenantScopePlugin.js).
 menuItemSchema.plugin(require('../utils/tenantScopePlugin'));
+menuItemSchema.plugin(require('../utils/menuBundleCache').plugin, { ignore: ['orderCount'] });
 
 const MenuItem = mongoose.model('MenuItem', menuItemSchema);
 

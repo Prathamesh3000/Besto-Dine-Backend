@@ -46,7 +46,8 @@ async function bumpMenuItemOrderCounts(items, restaurantId) {
     },
   }));
   try {
-    await tenantBulkWrite(MenuItem, ops, restaurantId, { ordered: false });
+    // orderCount is not part of the public menu bundle: do not flush its cache.
+    await require('../utils/menuBundleCache').skipInvalidation(() => tenantBulkWrite(MenuItem, ops, restaurantId, { ordered: false }));
   } catch (err) {
     logger.warn(`bumpMenuItemOrderCounts failed: ${err.message}`);
   }

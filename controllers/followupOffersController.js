@@ -240,7 +240,7 @@ async function windowAndUsage(req, config) {
     const usage = await S.usageFor(tenantId(req), businessDateOf(now, tz), config.dailyCap);
     return { window: { ...window, nextOpenAt: window.nextOpenAt ? window.nextOpenAt.toISOString() : null }, usage };
 }
-const configOut = (c) => ({ mode: c.mode, quietStart: c.quietStart, quietEnd: c.quietEnd, dailyCap: c.dailyCap, perContactPerDay: c.perContactPerDay, perContactPerMonth: c.perContactPerMonth, maxReminders: c.maxReminders });
+const configOut = (c) => ({ mode: c.mode, quietStart: c.quietStart, quietEnd: c.quietEnd, dailyCap: c.dailyCap, perContactPerDay: c.perContactPerDay, perContactPerMonth: c.perContactPerMonth, maxReminders: c.maxReminders, requirePhoneCheck: c.requirePhoneCheck !== false });
 
 // @route GET /api/v1/followup/config
 exports.getConfig = h(async (req, res) => {
